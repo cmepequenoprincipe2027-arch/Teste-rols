@@ -1,0 +1,3100 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#083d74">
+<title>Central da CME — material sujo</title>
+<link rel="icon" href="icon-192.png">
+<script src="firebase-config.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:opsz,wght@6..12,400;6..12,700;6..12,800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: balcão do expurgo — rápido, firme, sem ambiguidade
+   IDEA: o livro de entrada do expurgo, onde cada folha bipada vira um lançamento
+   PICTURE: o campo de leitura gigante e o cartão do lançamento que acabou de entrar
+   COLOUR and TYPE: azul profundo da CME, verde de lançado, amarelo de atenção, vermelho de erro; Nunito Sans
+   LAYOUT: barra superior com abas; leitura à esquerda, resumo do dia à direita; tabelas largas */
+:root{color-scheme:light dark;
+--bg:light-dark(#eef3f9,#0c1624);--panel:light-dark(#fff,#132235);--ink:light-dark(#0f2236,#e6eef8);
+--mut:light-dark(#566779,#9aabbf);--line:light-dark(#d4dfea,#24384f);--soft:light-dark(#e3eefa,#18304b);
+--blue:#0a5aa8;--deep:#083d74;--green:#1f8f52;--yellow:#f5c400;--red:#c8371e;
+--errbg:light-dark(#fde8e3,#3d1a14);--okbg:light-dark(#e2f4ea,#123524);--warnbg:light-dark(#fff6cc,#3a3210)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Nunito Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.15;margin:0;text-wrap:balance}
+h1{font-size:22px;font-weight:800}h2{font-size:17px;font-weight:800}h3{font-size:15px;font-weight:800}
+.top{background:var(--deep);color:#fff}
+.top>div{max-width:1440px;margin:0 auto;padding:10px 24px 0;display:flex;align-items:flex-end;justify-content:space-between;gap:12px 24px;flex-wrap:wrap}
+.brand{padding-bottom:10px}.brand p{margin:2px 0 0;font-size:13px;opacity:.85}
+.status{display:flex;gap:8px;align-items:center;padding-bottom:12px;font-size:13px;font-weight:700;margin-left:auto}
+.chip{display:inline-flex;align-items:center;gap:6px;background:#ffffff1f;border-radius:99px;padding:3px 10px;white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:50%;background:#9aabbf;flex:none}.dot.ok{background:#3ccf7f}.dot.no{background:#ff6b55}.dot.w{background:var(--yellow)}
+.tabs{display:flex;gap:2px;width:100%;overflow-x:auto}
+.tabs button{background:transparent;color:#fff;border-radius:10px 10px 0 0;opacity:.85;padding:10px 18px;flex:none}
+.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink);opacity:1}
+main{max-width:1440px;margin:0 auto;padding:20px 24px 48px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:16px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.desc{font-size:13px;color:var(--mut);margin:2px 0 0}
+.cols{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px;align-items:start}
+.cols2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+@media(max-width:1000px){.cols,.cols2{grid-template-columns:1fr}}
+/* campos */
+label{display:block;font-size:13px;font-weight:800;margin-bottom:3px}
+label small{font-weight:600;color:var(--mut)}
+input,select,textarea{width:100%;font:inherit;font-size:15px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:light-dark(#fff,#0e1b2b);color:var(--ink);min-height:40px}
+textarea{resize:vertical;min-height:58px}
+input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible{outline:3px solid color-mix(in srgb,var(--blue) 45%,transparent);outline-offset:1px}
+.fl{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}.fl>div{flex:1 1 160px}
+.fl>.w2{flex:2 1 240px}.fl>.auto{flex:0 0 auto}
+button,.btn{font:inherit;font-weight:800;border:0;border-radius:8px;padding:8px 14px;min-height:40px;cursor:pointer;background:var(--blue);color:#fff;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;white-space:nowrap}
+button.sec,.btn.sec{background:var(--soft);color:var(--ink)}button.ok{background:var(--green)}button.del{background:transparent;color:var(--red);border:1px solid color-mix(in srgb,var(--red) 40%,transparent)}
+button.lnk{background:none;color:var(--blue);padding:4px 8px;min-height:32px}
+button:disabled{opacity:.45;cursor:not-allowed}
+.chk{display:flex;align-items:center;gap:8px;font-weight:700;margin:0;font-size:14px;cursor:pointer}
+.chk input{width:18px;min-height:18px}
+/* leitura */
+.scan{display:flex;gap:10px;align-items:stretch}
+.scan input{font-size:22px;min-height:64px;border:2px solid var(--blue);font-weight:700;letter-spacing:.02em}
+.scan input::placeholder{font-weight:600;letter-spacing:0}
+.res{margin-top:14px}
+.box{border-radius:12px;padding:16px;border:2px solid var(--line);background:var(--panel)}
+.box.ok{background:var(--okbg);border-color:var(--green)}.box.warn{background:var(--warnbg);border-color:var(--yellow)}.box.err{background:var(--errbg);border-color:var(--red)}.box.wait{border-style:dashed}
+.box h3{font-size:18px}
+.meta{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:4px 16px;margin:10px 0;font-size:14px}
+.meta span{color:var(--mut);font-weight:700;font-size:12px;display:block}
+/* tabelas */
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:12px;color:var(--mut);font-weight:800;white-space:nowrap}
+tbody tr.clk{cursor:pointer}tbody tr.clk:hover td{background:color-mix(in srgb,var(--soft) 60%,transparent)}
+tr.tot td{font-weight:800;border-top:2px solid var(--line)}
+tr.grp td{background:var(--soft);font-weight:800}
+tr.off td{color:var(--mut)}
+.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.nw{white-space:nowrap}
+.scroll{overflow-x:auto}
+.qty{width:76px;text-align:right;padding:5px 8px;min-height:34px}
+.pill{display:inline-block;font-size:12px;font-weight:800;padding:1px 9px;border-radius:99px;background:var(--soft);white-space:nowrap}
+.pill.ok{background:var(--okbg);color:var(--green)}.pill.warn{background:var(--warnbg);color:light-dark(#7a5d00,#f5d34a)}.pill.err{background:var(--errbg);color:var(--red)}.pill.blue{background:var(--soft);color:var(--blue)}
+.diff{color:light-dark(#7a5d00,#f5d34a);font-weight:800}
+.none{padding:24px;text-align:center;color:var(--mut)}
+/* números */
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:16px}
+@media(max-width:900px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.kpi b{display:block;font-size:clamp(20px,2.4vw,28px);font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.kpi span{font-size:13px;color:var(--mut)}
+.kpi.main{background:var(--deep);color:#fff;border-color:var(--deep)}.kpi.main span{color:#cfe0f5}
+.bar{height:8px;border-radius:99px;background:var(--soft);overflow:hidden;min-width:60px}.bar i{display:block;height:100%;background:var(--blue);border-radius:99px}
+/* modal */
+.modal{position:fixed;inset:0;background:#000a;display:flex;align-items:flex-start;justify-content:center;padding:3vh 12px;z-index:40;overflow:auto}
+.modal>.card{max-width:980px;width:100%}
+.hist{list-style:none;padding:0;margin:0;font-size:13px}
+.hist li{padding:8px 0;border-bottom:1px dashed var(--line)}
+.hist b{font-size:14px}
+.hist .ad{color:var(--mut)}
+/* cadastro */
+.procs{display:flex;flex-wrap:wrap;gap:6px}
+.procs .chk{border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-weight:600}
+.procs .chk:has(input:checked){border-color:var(--blue);background:var(--soft)}
+/* login */
+.gate{max-width:520px;margin:8vh auto}
+/* folha (2ª via) */
+.sheet{background:#fff;color:#111;border:1px solid #bbb;border-radius:6px;padding:16px 20px;font-size:12.5px;line-height:1.3;margin-top:14px}
+.sh-top{display:flex;gap:14px;justify-content:space-between;align-items:flex-start;border-bottom:3px solid #0a5aa8;padding-bottom:8px;margin-bottom:8px}
+.sh-top h2{font-size:17px;color:#083d74;margin-bottom:2px}
+.via{font-size:11px;font-weight:800;color:#c8371e}
+.sh-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px 16px;margin-top:6px}
+.sh-meta b{color:#083d74}
+.sh-qr{flex:none;width:38mm;text-align:center;font-size:10px}.sh-qr svg{width:38mm;height:38mm;display:block}
+.sheet table{font-size:12.5px}.sheet th,.sheet td{border-bottom:1px solid #ccc;padding:3px 6px;color:#111;background:none}
+.sh-obs{margin-top:8px;padding:6px 8px;border:1px solid #999;border-radius:4px}
+.sh-sign{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:22px}
+.sh-sign div{border-top:1px solid #333;padding-top:3px;font-size:10.5px}
+.sh-foot{font-size:10px;color:#555;text-align:right;margin-top:4px}
+#print{display:none}
+.rep h1{font-size:18px;margin-bottom:4px}.rep p{margin:0 0 10px;font-size:12px}.rep table{font-size:11.5px;margin-bottom:12px}.rep th,.rep td{padding:3px 6px;color:#111;border-bottom:1px solid #ccc}
+@media print{@page{size:A4;margin:9mm}body{background:#fff}body>*:not(#print){display:none!important}#print{display:block}
+ .sheet{border:0;margin:0;padding:0 2mm;break-inside:avoid}.sheet+.sheet{margin-top:6mm;padding-top:6mm;border-top:1px dashed #888}}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--red);color:#fff;padding:12px 18px;border-radius:10px;font-weight:800;z-index:60;max-width:92vw;box-shadow:0 8px 24px #0004}
+.toast.ok{background:var(--green)}
+@media(prefers-reduced-motion:no-preference){.box{animation:pop .22s ease-out}@keyframes pop{from{transform:scale(.985);opacity:.5}}}
+.tabs .cnt{display:inline-block;min-width:22px;padding:0 6px;margin-left:6px;border-radius:99px;background:var(--yellow);color:#1a1400;font-size:12px}
+@media(max-width:600px){.scan{flex-direction:column}.scan button{min-height:52px!important}main{padding:14px 12px 40px}.top>div{padding:10px 12px 0}}
+</style>
+</head>
+<body>
+<header class="top"><div>
+ <div class="brand"><h1>Central da CME</h1><p id="un">Material sujo — expurgo</p></div>
+ <div class="status"><span class="chip" id="st-pub" hidden></span><span class="chip" id="st-nuv" hidden></span><span class="chip" id="st-user" hidden></span></div>
+ <nav class="tabs" role="tablist" id="tabs" hidden>
+  <button role="tab" data-v="lanc" aria-selected="true" type="button">Lançamento</button>
+  <button role="tab" data-v="emi" aria-selected="false" type="button">Emissões <span class="cnt" id="emi-n" hidden></span></button>
+  <button role="tab" data-v="rom" aria-selected="false" type="button">Romaneios</button>
+  <button role="tab" data-v="cad" aria-selected="false" type="button">Cadastro</button>
+  <button role="tab" data-v="sis" aria-selected="false" type="button">Sistema</button>
+ </nav>
+</div></header>
+<main id="main"><p class="none">Carregando…</p></main>
+<div id="print"></div>
+<script>
+/* ===== conexão com o Firebase (compartilhada por emissor e Central) ===== */
+window.NUVEM=(function(){
+ const cfg=window.FIREBASE_CONFIG||{};
+ const ativo=!!(cfg.apiKey&&cfg.projectId&&window.firebase&&firebase.firestore);
+ let db=null,pronto=null;
+ const tempo=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('tempo esgotado')),ms))]);
+ function base(){
+  if(db)return db;
+  if(!firebase.apps.length)firebase.initializeApp(cfg);
+  db=firebase.firestore();
+  const emu=window.FIREBASE_EMULATOR;
+  if(emu){db.useEmulator(emu.host,emu.fs);firebase.auth().useEmulator('http://'+emu.host+':'+emu.auth)}
+  db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
+  return db}
+ const usuario=()=>new Promise(res=>{const un=firebase.auth().onAuthStateChanged(u=>{un();res(u)})});
+ return {
+  ativo,
+  db:()=>base(),
+  /* emissor: entra como anônimo (só pode criar emissões e ler o cadastro) */
+  async iniciarAnonimo(){
+   if(!ativo)return false;if(pronto)return pronto;
+   pronto=(async()=>{base();let u=await usuario();
+    if(!u){try{await tempo(firebase.auth().signInAnonymously(),8000)}catch(e){addEventListener('online',()=>firebase.auth().signInAnonymously().catch(()=>{}),{once:true})}}
+    return true})().catch(()=>false);
+   return pronto},
+  /* Central: entra com e-mail e senha da CME */
+  async usuarioCME(){if(!ativo)return null;base();const u=await usuario();return u&&!u.isAnonymous?u:null},
+  async entrar(email,senha){base();const c=await firebase.auth().signInWithEmailAndPassword(email,senha);return c.user},
+  sair(){return firebase.auth().signOut()},
+  async lerCadastro(){const s=await tempo(base().doc('config/cadastro').get(),8000);return s.exists?s.data():null},
+  ouvirCadastro(cb,erro){return base().doc('config/cadastro').onSnapshot({includeMetadataChanges:false},s=>cb(s.exists?s.data():null,s.metadata),erro)},
+  salvarCadastro(dados){return base().doc('config/cadastro').set(dados)},
+  /* envia uma emissão; se já existir na nuvem, considera enviada */
+  async enviarEmissao(e){
+   const ref=base().collection('emissoes').doc(e.chave);
+   try{const s=await tempo(ref.get({source:'server'}),6000);if(s.exists)return 'ja'}catch(x){}
+   await ref.set({...e,criado:firebase.firestore.FieldValue.serverTimestamp()});return 'ok'},
+  ouvirEmissao(chave,cb){return base().collection('emissoes').doc(chave).onSnapshot(s=>cb(s.exists?s.data():null),()=>{})},
+  /* Central: grava o resultado da leitura na emissão (o posto vê no emissor) */
+  async informarEmissao(chave,dados,completo){
+   const ref=base().collection('emissoes').doc(chave);
+   try{await ref.update(dados)}catch(e){if(e&&e.code==='not-found')await ref.set({...completo,...dados});else throw e}},
+  ouvirEmissoes(de,ate,cb,erro){
+   return base().collection('emissoes').where('em','>=',de).where('em','<=',ate).orderBy('em','desc')
+    .onSnapshot({includeMetadataChanges:true},s=>cb(s.docs.map(d=>d.data()),s.docChanges().filter(c=>c.type==='added').map(c=>c.doc.data()),s.metadata),erro)}
+ };
+})();
+</script>
+<script>/* qrcode-generator 1.4.4 (MIT, Kazuhiko Arase) */
+//---------------------------------------------------------------------
+//
+// QR Code Generator for JavaScript
+//
+// Copyright (c) 2009 Kazuhiko Arase
+//
+// URL: http://www.d-project.com/
+//
+// Licensed under the MIT license:
+//  http://www.opensource.org/licenses/mit-license.php
+//
+// The word 'QR Code' is registered trademark of
+// DENSO WAVE INCORPORATED
+//  http://www.denso-wave.com/qrcode/faqpatent-e.html
+//
+//---------------------------------------------------------------------
+
+var qrcode = function() {
+
+  //---------------------------------------------------------------------
+  // qrcode
+  //---------------------------------------------------------------------
+
+  /**
+   * qrcode
+   * @param typeNumber 1 to 40
+   * @param errorCorrectionLevel 'L','M','Q','H'
+   */
+  var qrcode = function(typeNumber, errorCorrectionLevel) {
+
+    var PAD0 = 0xEC;
+    var PAD1 = 0x11;
+
+    var _typeNumber = typeNumber;
+    var _errorCorrectionLevel = QRErrorCorrectionLevel[errorCorrectionLevel];
+    var _modules = null;
+    var _moduleCount = 0;
+    var _dataCache = null;
+    var _dataList = [];
+
+    var _this = {};
+
+    var makeImpl = function(test, maskPattern) {
+
+      _moduleCount = _typeNumber * 4 + 17;
+      _modules = function(moduleCount) {
+        var modules = new Array(moduleCount);
+        for (var row = 0; row < moduleCount; row += 1) {
+          modules[row] = new Array(moduleCount);
+          for (var col = 0; col < moduleCount; col += 1) {
+            modules[row][col] = null;
+          }
+        }
+        return modules;
+      }(_moduleCount);
+
+      setupPositionProbePattern(0, 0);
+      setupPositionProbePattern(_moduleCount - 7, 0);
+      setupPositionProbePattern(0, _moduleCount - 7);
+      setupPositionAdjustPattern();
+      setupTimingPattern();
+      setupTypeInfo(test, maskPattern);
+
+      if (_typeNumber >= 7) {
+        setupTypeNumber(test);
+      }
+
+      if (_dataCache == null) {
+        _dataCache = createData(_typeNumber, _errorCorrectionLevel, _dataList);
+      }
+
+      mapData(_dataCache, maskPattern);
+    };
+
+    var setupPositionProbePattern = function(row, col) {
+
+      for (var r = -1; r <= 7; r += 1) {
+
+        if (row + r <= -1 || _moduleCount <= row + r) continue;
+
+        for (var c = -1; c <= 7; c += 1) {
+
+          if (col + c <= -1 || _moduleCount <= col + c) continue;
+
+          if ( (0 <= r && r <= 6 && (c == 0 || c == 6) )
+              || (0 <= c && c <= 6 && (r == 0 || r == 6) )
+              || (2 <= r && r <= 4 && 2 <= c && c <= 4) ) {
+            _modules[row + r][col + c] = true;
+          } else {
+            _modules[row + r][col + c] = false;
+          }
+        }
+      }
+    };
+
+    var getBestMaskPattern = function() {
+
+      var minLostPoint = 0;
+      var pattern = 0;
+
+      for (var i = 0; i < 8; i += 1) {
+
+        makeImpl(true, i);
+
+        var lostPoint = QRUtil.getLostPoint(_this);
+
+        if (i == 0 || minLostPoint > lostPoint) {
+          minLostPoint = lostPoint;
+          pattern = i;
+        }
+      }
+
+      return pattern;
+    };
+
+    var setupTimingPattern = function() {
+
+      for (var r = 8; r < _moduleCount - 8; r += 1) {
+        if (_modules[r][6] != null) {
+          continue;
+        }
+        _modules[r][6] = (r % 2 == 0);
+      }
+
+      for (var c = 8; c < _moduleCount - 8; c += 1) {
+        if (_modules[6][c] != null) {
+          continue;
+        }
+        _modules[6][c] = (c % 2 == 0);
+      }
+    };
+
+    var setupPositionAdjustPattern = function() {
+
+      var pos = QRUtil.getPatternPosition(_typeNumber);
+
+      for (var i = 0; i < pos.length; i += 1) {
+
+        for (var j = 0; j < pos.length; j += 1) {
+
+          var row = pos[i];
+          var col = pos[j];
+
+          if (_modules[row][col] != null) {
+            continue;
+          }
+
+          for (var r = -2; r <= 2; r += 1) {
+
+            for (var c = -2; c <= 2; c += 1) {
+
+              if (r == -2 || r == 2 || c == -2 || c == 2
+                  || (r == 0 && c == 0) ) {
+                _modules[row + r][col + c] = true;
+              } else {
+                _modules[row + r][col + c] = false;
+              }
+            }
+          }
+        }
+      }
+    };
+
+    var setupTypeNumber = function(test) {
+
+      var bits = QRUtil.getBCHTypeNumber(_typeNumber);
+
+      for (var i = 0; i < 18; i += 1) {
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+        _modules[Math.floor(i / 3)][i % 3 + _moduleCount - 8 - 3] = mod;
+      }
+
+      for (var i = 0; i < 18; i += 1) {
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+        _modules[i % 3 + _moduleCount - 8 - 3][Math.floor(i / 3)] = mod;
+      }
+    };
+
+    var setupTypeInfo = function(test, maskPattern) {
+
+      var data = (_errorCorrectionLevel << 3) | maskPattern;
+      var bits = QRUtil.getBCHTypeInfo(data);
+
+      // vertical
+      for (var i = 0; i < 15; i += 1) {
+
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+
+        if (i < 6) {
+          _modules[i][8] = mod;
+        } else if (i < 8) {
+          _modules[i + 1][8] = mod;
+        } else {
+          _modules[_moduleCount - 15 + i][8] = mod;
+        }
+      }
+
+      // horizontal
+      for (var i = 0; i < 15; i += 1) {
+
+        var mod = (!test && ( (bits >> i) & 1) == 1);
+
+        if (i < 8) {
+          _modules[8][_moduleCount - i - 1] = mod;
+        } else if (i < 9) {
+          _modules[8][15 - i - 1 + 1] = mod;
+        } else {
+          _modules[8][15 - i - 1] = mod;
+        }
+      }
+
+      // fixed module
+      _modules[_moduleCount - 8][8] = (!test);
+    };
+
+    var mapData = function(data, maskPattern) {
+
+      var inc = -1;
+      var row = _moduleCount - 1;
+      var bitIndex = 7;
+      var byteIndex = 0;
+      var maskFunc = QRUtil.getMaskFunction(maskPattern);
+
+      for (var col = _moduleCount - 1; col > 0; col -= 2) {
+
+        if (col == 6) col -= 1;
+
+        while (true) {
+
+          for (var c = 0; c < 2; c += 1) {
+
+            if (_modules[row][col - c] == null) {
+
+              var dark = false;
+
+              if (byteIndex < data.length) {
+                dark = ( ( (data[byteIndex] >>> bitIndex) & 1) == 1);
+              }
+
+              var mask = maskFunc(row, col - c);
+
+              if (mask) {
+                dark = !dark;
+              }
+
+              _modules[row][col - c] = dark;
+              bitIndex -= 1;
+
+              if (bitIndex == -1) {
+                byteIndex += 1;
+                bitIndex = 7;
+              }
+            }
+          }
+
+          row += inc;
+
+          if (row < 0 || _moduleCount <= row) {
+            row -= inc;
+            inc = -inc;
+            break;
+          }
+        }
+      }
+    };
+
+    var createBytes = function(buffer, rsBlocks) {
+
+      var offset = 0;
+
+      var maxDcCount = 0;
+      var maxEcCount = 0;
+
+      var dcdata = new Array(rsBlocks.length);
+      var ecdata = new Array(rsBlocks.length);
+
+      for (var r = 0; r < rsBlocks.length; r += 1) {
+
+        var dcCount = rsBlocks[r].dataCount;
+        var ecCount = rsBlocks[r].totalCount - dcCount;
+
+        maxDcCount = Math.max(maxDcCount, dcCount);
+        maxEcCount = Math.max(maxEcCount, ecCount);
+
+        dcdata[r] = new Array(dcCount);
+
+        for (var i = 0; i < dcdata[r].length; i += 1) {
+          dcdata[r][i] = 0xff & buffer.getBuffer()[i + offset];
+        }
+        offset += dcCount;
+
+        var rsPoly = QRUtil.getErrorCorrectPolynomial(ecCount);
+        var rawPoly = qrPolynomial(dcdata[r], rsPoly.getLength() - 1);
+
+        var modPoly = rawPoly.mod(rsPoly);
+        ecdata[r] = new Array(rsPoly.getLength() - 1);
+        for (var i = 0; i < ecdata[r].length; i += 1) {
+          var modIndex = i + modPoly.getLength() - ecdata[r].length;
+          ecdata[r][i] = (modIndex >= 0)? modPoly.getAt(modIndex) : 0;
+        }
+      }
+
+      var totalCodeCount = 0;
+      for (var i = 0; i < rsBlocks.length; i += 1) {
+        totalCodeCount += rsBlocks[i].totalCount;
+      }
+
+      var data = new Array(totalCodeCount);
+      var index = 0;
+
+      for (var i = 0; i < maxDcCount; i += 1) {
+        for (var r = 0; r < rsBlocks.length; r += 1) {
+          if (i < dcdata[r].length) {
+            data[index] = dcdata[r][i];
+            index += 1;
+          }
+        }
+      }
+
+      for (var i = 0; i < maxEcCount; i += 1) {
+        for (var r = 0; r < rsBlocks.length; r += 1) {
+          if (i < ecdata[r].length) {
+            data[index] = ecdata[r][i];
+            index += 1;
+          }
+        }
+      }
+
+      return data;
+    };
+
+    var createData = function(typeNumber, errorCorrectionLevel, dataList) {
+
+      var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, errorCorrectionLevel);
+
+      var buffer = qrBitBuffer();
+
+      for (var i = 0; i < dataList.length; i += 1) {
+        var data = dataList[i];
+        buffer.put(data.getMode(), 4);
+        buffer.put(data.getLength(), QRUtil.getLengthInBits(data.getMode(), typeNumber) );
+        data.write(buffer);
+      }
+
+      // calc num max data.
+      var totalDataCount = 0;
+      for (var i = 0; i < rsBlocks.length; i += 1) {
+        totalDataCount += rsBlocks[i].dataCount;
+      }
+
+      if (buffer.getLengthInBits() > totalDataCount * 8) {
+        throw 'code length overflow. ('
+          + buffer.getLengthInBits()
+          + '>'
+          + totalDataCount * 8
+          + ')';
+      }
+
+      // end code
+      if (buffer.getLengthInBits() + 4 <= totalDataCount * 8) {
+        buffer.put(0, 4);
+      }
+
+      // padding
+      while (buffer.getLengthInBits() % 8 != 0) {
+        buffer.putBit(false);
+      }
+
+      // padding
+      while (true) {
+
+        if (buffer.getLengthInBits() >= totalDataCount * 8) {
+          break;
+        }
+        buffer.put(PAD0, 8);
+
+        if (buffer.getLengthInBits() >= totalDataCount * 8) {
+          break;
+        }
+        buffer.put(PAD1, 8);
+      }
+
+      return createBytes(buffer, rsBlocks);
+    };
+
+    _this.addData = function(data, mode) {
+
+      mode = mode || 'Byte';
+
+      var newData = null;
+
+      switch(mode) {
+      case 'Numeric' :
+        newData = qrNumber(data);
+        break;
+      case 'Alphanumeric' :
+        newData = qrAlphaNum(data);
+        break;
+      case 'Byte' :
+        newData = qr8BitByte(data);
+        break;
+      case 'Kanji' :
+        newData = qrKanji(data);
+        break;
+      default :
+        throw 'mode:' + mode;
+      }
+
+      _dataList.push(newData);
+      _dataCache = null;
+    };
+
+    _this.isDark = function(row, col) {
+      if (row < 0 || _moduleCount <= row || col < 0 || _moduleCount <= col) {
+        throw row + ',' + col;
+      }
+      return _modules[row][col];
+    };
+
+    _this.getModuleCount = function() {
+      return _moduleCount;
+    };
+
+    _this.make = function() {
+      if (_typeNumber < 1) {
+        var typeNumber = 1;
+
+        for (; typeNumber < 40; typeNumber++) {
+          var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, _errorCorrectionLevel);
+          var buffer = qrBitBuffer();
+
+          for (var i = 0; i < _dataList.length; i++) {
+            var data = _dataList[i];
+            buffer.put(data.getMode(), 4);
+            buffer.put(data.getLength(), QRUtil.getLengthInBits(data.getMode(), typeNumber) );
+            data.write(buffer);
+          }
+
+          var totalDataCount = 0;
+          for (var i = 0; i < rsBlocks.length; i++) {
+            totalDataCount += rsBlocks[i].dataCount;
+          }
+
+          if (buffer.getLengthInBits() <= totalDataCount * 8) {
+            break;
+          }
+        }
+
+        _typeNumber = typeNumber;
+      }
+
+      makeImpl(false, getBestMaskPattern() );
+    };
+
+    _this.createTableTag = function(cellSize, margin) {
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+
+      var qrHtml = '';
+
+      qrHtml += '<table style="';
+      qrHtml += ' border-width: 0px; border-style: none;';
+      qrHtml += ' border-collapse: collapse;';
+      qrHtml += ' padding: 0px; margin: ' + margin + 'px;';
+      qrHtml += '">';
+      qrHtml += '<tbody>';
+
+      for (var r = 0; r < _this.getModuleCount(); r += 1) {
+
+        qrHtml += '<tr>';
+
+        for (var c = 0; c < _this.getModuleCount(); c += 1) {
+          qrHtml += '<td style="';
+          qrHtml += ' border-width: 0px; border-style: none;';
+          qrHtml += ' border-collapse: collapse;';
+          qrHtml += ' padding: 0px; margin: 0px;';
+          qrHtml += ' width: ' + cellSize + 'px;';
+          qrHtml += ' height: ' + cellSize + 'px;';
+          qrHtml += ' background-color: ';
+          qrHtml += _this.isDark(r, c)? '#000000' : '#ffffff';
+          qrHtml += ';';
+          qrHtml += '"/>';
+        }
+
+        qrHtml += '</tr>';
+      }
+
+      qrHtml += '</tbody>';
+      qrHtml += '</table>';
+
+      return qrHtml;
+    };
+
+    _this.createSvgTag = function(cellSize, margin, alt, title) {
+
+      var opts = {};
+      if (typeof arguments[0] == 'object') {
+        // Called by options.
+        opts = arguments[0];
+        // overwrite cellSize and margin.
+        cellSize = opts.cellSize;
+        margin = opts.margin;
+        alt = opts.alt;
+        title = opts.title;
+      }
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+
+      // Compose alt property surrogate
+      alt = (typeof alt === 'string') ? {text: alt} : alt || {};
+      alt.text = alt.text || null;
+      alt.id = (alt.text) ? alt.id || 'qrcode-description' : null;
+
+      // Compose title property surrogate
+      title = (typeof title === 'string') ? {text: title} : title || {};
+      title.text = title.text || null;
+      title.id = (title.text) ? title.id || 'qrcode-title' : null;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var c, mc, r, mr, qrSvg='', rect;
+
+      rect = 'l' + cellSize + ',0 0,' + cellSize +
+        ' -' + cellSize + ',0 0,-' + cellSize + 'z ';
+
+      qrSvg += '<svg version="1.1" xmlns="http://www.w3.org/2000/svg"';
+      qrSvg += !opts.scalable ? ' width="' + size + 'px" height="' + size + 'px"' : '';
+      qrSvg += ' viewBox="0 0 ' + size + ' ' + size + '" ';
+      qrSvg += ' preserveAspectRatio="xMinYMin meet"';
+      qrSvg += (title.text || alt.text) ? ' role="img" aria-labelledby="' +
+          escapeXml([title.id, alt.id].join(' ').trim() ) + '"' : '';
+      qrSvg += '>';
+      qrSvg += (title.text) ? '<title id="' + escapeXml(title.id) + '">' +
+          escapeXml(title.text) + '</title>' : '';
+      qrSvg += (alt.text) ? '<description id="' + escapeXml(alt.id) + '">' +
+          escapeXml(alt.text) + '</description>' : '';
+      qrSvg += '<rect width="100%" height="100%" fill="white" cx="0" cy="0"/>';
+      qrSvg += '<path d="';
+
+      for (r = 0; r < _this.getModuleCount(); r += 1) {
+        mr = r * cellSize + margin;
+        for (c = 0; c < _this.getModuleCount(); c += 1) {
+          if (_this.isDark(r, c) ) {
+            mc = c*cellSize+margin;
+            qrSvg += 'M' + mc + ',' + mr + rect;
+          }
+        }
+      }
+
+      qrSvg += '" stroke="transparent" fill="black"/>';
+      qrSvg += '</svg>';
+
+      return qrSvg;
+    };
+
+    _this.createDataURL = function(cellSize, margin) {
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var min = margin;
+      var max = size - margin;
+
+      return createDataURL(size, size, function(x, y) {
+        if (min <= x && x < max && min <= y && y < max) {
+          var c = Math.floor( (x - min) / cellSize);
+          var r = Math.floor( (y - min) / cellSize);
+          return _this.isDark(r, c)? 0 : 1;
+        } else {
+          return 1;
+        }
+      } );
+    };
+
+    _this.createImgTag = function(cellSize, margin, alt) {
+
+      cellSize = cellSize || 2;
+      margin = (typeof margin == 'undefined')? cellSize * 4 : margin;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+
+      var img = '';
+      img += '<img';
+      img += '\u0020src="';
+      img += _this.createDataURL(cellSize, margin);
+      img += '"';
+      img += '\u0020width="';
+      img += size;
+      img += '"';
+      img += '\u0020height="';
+      img += size;
+      img += '"';
+      if (alt) {
+        img += '\u0020alt="';
+        img += escapeXml(alt);
+        img += '"';
+      }
+      img += '/>';
+
+      return img;
+    };
+
+    var escapeXml = function(s) {
+      var escaped = '';
+      for (var i = 0; i < s.length; i += 1) {
+        var c = s.charAt(i);
+        switch(c) {
+        case '<': escaped += '&lt;'; break;
+        case '>': escaped += '&gt;'; break;
+        case '&': escaped += '&amp;'; break;
+        case '"': escaped += '&quot;'; break;
+        default : escaped += c; break;
+        }
+      }
+      return escaped;
+    };
+
+    var _createHalfASCII = function(margin) {
+      var cellSize = 1;
+      margin = (typeof margin == 'undefined')? cellSize * 2 : margin;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var min = margin;
+      var max = size - margin;
+
+      var y, x, r1, r2, p;
+
+      var blocks = {
+        '██': '█',
+        '█ ': '▀',
+        ' █': '▄',
+        '  ': ' '
+      };
+
+      var blocksLastLineNoMargin = {
+        '██': '▀',
+        '█ ': '▀',
+        ' █': ' ',
+        '  ': ' '
+      };
+
+      var ascii = '';
+      for (y = 0; y < size; y += 2) {
+        r1 = Math.floor((y - min) / cellSize);
+        r2 = Math.floor((y + 1 - min) / cellSize);
+        for (x = 0; x < size; x += 1) {
+          p = '█';
+
+          if (min <= x && x < max && min <= y && y < max && _this.isDark(r1, Math.floor((x - min) / cellSize))) {
+            p = ' ';
+          }
+
+          if (min <= x && x < max && min <= y+1 && y+1 < max && _this.isDark(r2, Math.floor((x - min) / cellSize))) {
+            p += ' ';
+          }
+          else {
+            p += '█';
+          }
+
+          // Output 2 characters per pixel, to create full square. 1 character per pixels gives only half width of square.
+          ascii += (margin < 1 && y+1 >= max) ? blocksLastLineNoMargin[p] : blocks[p];
+        }
+
+        ascii += '\n';
+      }
+
+      if (size % 2 && margin > 0) {
+        return ascii.substring(0, ascii.length - size - 1) + Array(size+1).join('▀');
+      }
+
+      return ascii.substring(0, ascii.length-1);
+    };
+
+    _this.createASCII = function(cellSize, margin) {
+      cellSize = cellSize || 1;
+
+      if (cellSize < 2) {
+        return _createHalfASCII(margin);
+      }
+
+      cellSize -= 1;
+      margin = (typeof margin == 'undefined')? cellSize * 2 : margin;
+
+      var size = _this.getModuleCount() * cellSize + margin * 2;
+      var min = margin;
+      var max = size - margin;
+
+      var y, x, r, p;
+
+      var white = Array(cellSize+1).join('██');
+      var black = Array(cellSize+1).join('  ');
+
+      var ascii = '';
+      var line = '';
+      for (y = 0; y < size; y += 1) {
+        r = Math.floor( (y - min) / cellSize);
+        line = '';
+        for (x = 0; x < size; x += 1) {
+          p = 1;
+
+          if (min <= x && x < max && min <= y && y < max && _this.isDark(r, Math.floor((x - min) / cellSize))) {
+            p = 0;
+          }
+
+          // Output 2 characters per pixel, to create full square. 1 character per pixels gives only half width of square.
+          line += p ? white : black;
+        }
+
+        for (r = 0; r < cellSize; r += 1) {
+          ascii += line + '\n';
+        }
+      }
+
+      return ascii.substring(0, ascii.length-1);
+    };
+
+    _this.renderTo2dContext = function(context, cellSize) {
+      cellSize = cellSize || 2;
+      var length = _this.getModuleCount();
+      for (var row = 0; row < length; row++) {
+        for (var col = 0; col < length; col++) {
+          context.fillStyle = _this.isDark(row, col) ? 'black' : 'white';
+          context.fillRect(row * cellSize, col * cellSize, cellSize, cellSize);
+        }
+      }
+    }
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qrcode.stringToBytes
+  //---------------------------------------------------------------------
+
+  qrcode.stringToBytesFuncs = {
+    'default' : function(s) {
+      var bytes = [];
+      for (var i = 0; i < s.length; i += 1) {
+        var c = s.charCodeAt(i);
+        bytes.push(c & 0xff);
+      }
+      return bytes;
+    }
+  };
+
+  qrcode.stringToBytes = qrcode.stringToBytesFuncs['default'];
+
+  //---------------------------------------------------------------------
+  // qrcode.createStringToBytes
+  //---------------------------------------------------------------------
+
+  /**
+   * @param unicodeData base64 string of byte array.
+   * [16bit Unicode],[16bit Bytes], ...
+   * @param numChars
+   */
+  qrcode.createStringToBytes = function(unicodeData, numChars) {
+
+    // create conversion map.
+
+    var unicodeMap = function() {
+
+      var bin = base64DecodeInputStream(unicodeData);
+      var read = function() {
+        var b = bin.read();
+        if (b == -1) throw 'eof';
+        return b;
+      };
+
+      var count = 0;
+      var unicodeMap = {};
+      while (true) {
+        var b0 = bin.read();
+        if (b0 == -1) break;
+        var b1 = read();
+        var b2 = read();
+        var b3 = read();
+        var k = String.fromCharCode( (b0 << 8) | b1);
+        var v = (b2 << 8) | b3;
+        unicodeMap[k] = v;
+        count += 1;
+      }
+      if (count != numChars) {
+        throw count + ' != ' + numChars;
+      }
+
+      return unicodeMap;
+    }();
+
+    var unknownChar = '?'.charCodeAt(0);
+
+    return function(s) {
+      var bytes = [];
+      for (var i = 0; i < s.length; i += 1) {
+        var c = s.charCodeAt(i);
+        if (c < 128) {
+          bytes.push(c);
+        } else {
+          var b = unicodeMap[s.charAt(i)];
+          if (typeof b == 'number') {
+            if ( (b & 0xff) == b) {
+              // 1byte
+              bytes.push(b);
+            } else {
+              // 2bytes
+              bytes.push(b >>> 8);
+              bytes.push(b & 0xff);
+            }
+          } else {
+            bytes.push(unknownChar);
+          }
+        }
+      }
+      return bytes;
+    };
+  };
+
+  //---------------------------------------------------------------------
+  // QRMode
+  //---------------------------------------------------------------------
+
+  var QRMode = {
+    MODE_NUMBER :    1 << 0,
+    MODE_ALPHA_NUM : 1 << 1,
+    MODE_8BIT_BYTE : 1 << 2,
+    MODE_KANJI :     1 << 3
+  };
+
+  //---------------------------------------------------------------------
+  // QRErrorCorrectionLevel
+  //---------------------------------------------------------------------
+
+  var QRErrorCorrectionLevel = {
+    L : 1,
+    M : 0,
+    Q : 3,
+    H : 2
+  };
+
+  //---------------------------------------------------------------------
+  // QRMaskPattern
+  //---------------------------------------------------------------------
+
+  var QRMaskPattern = {
+    PATTERN000 : 0,
+    PATTERN001 : 1,
+    PATTERN010 : 2,
+    PATTERN011 : 3,
+    PATTERN100 : 4,
+    PATTERN101 : 5,
+    PATTERN110 : 6,
+    PATTERN111 : 7
+  };
+
+  //---------------------------------------------------------------------
+  // QRUtil
+  //---------------------------------------------------------------------
+
+  var QRUtil = function() {
+
+    var PATTERN_POSITION_TABLE = [
+      [],
+      [6, 18],
+      [6, 22],
+      [6, 26],
+      [6, 30],
+      [6, 34],
+      [6, 22, 38],
+      [6, 24, 42],
+      [6, 26, 46],
+      [6, 28, 50],
+      [6, 30, 54],
+      [6, 32, 58],
+      [6, 34, 62],
+      [6, 26, 46, 66],
+      [6, 26, 48, 70],
+      [6, 26, 50, 74],
+      [6, 30, 54, 78],
+      [6, 30, 56, 82],
+      [6, 30, 58, 86],
+      [6, 34, 62, 90],
+      [6, 28, 50, 72, 94],
+      [6, 26, 50, 74, 98],
+      [6, 30, 54, 78, 102],
+      [6, 28, 54, 80, 106],
+      [6, 32, 58, 84, 110],
+      [6, 30, 58, 86, 114],
+      [6, 34, 62, 90, 118],
+      [6, 26, 50, 74, 98, 122],
+      [6, 30, 54, 78, 102, 126],
+      [6, 26, 52, 78, 104, 130],
+      [6, 30, 56, 82, 108, 134],
+      [6, 34, 60, 86, 112, 138],
+      [6, 30, 58, 86, 114, 142],
+      [6, 34, 62, 90, 118, 146],
+      [6, 30, 54, 78, 102, 126, 150],
+      [6, 24, 50, 76, 102, 128, 154],
+      [6, 28, 54, 80, 106, 132, 158],
+      [6, 32, 58, 84, 110, 136, 162],
+      [6, 26, 54, 82, 110, 138, 166],
+      [6, 30, 58, 86, 114, 142, 170]
+    ];
+    var G15 = (1 << 10) | (1 << 8) | (1 << 5) | (1 << 4) | (1 << 2) | (1 << 1) | (1 << 0);
+    var G18 = (1 << 12) | (1 << 11) | (1 << 10) | (1 << 9) | (1 << 8) | (1 << 5) | (1 << 2) | (1 << 0);
+    var G15_MASK = (1 << 14) | (1 << 12) | (1 << 10) | (1 << 4) | (1 << 1);
+
+    var _this = {};
+
+    var getBCHDigit = function(data) {
+      var digit = 0;
+      while (data != 0) {
+        digit += 1;
+        data >>>= 1;
+      }
+      return digit;
+    };
+
+    _this.getBCHTypeInfo = function(data) {
+      var d = data << 10;
+      while (getBCHDigit(d) - getBCHDigit(G15) >= 0) {
+        d ^= (G15 << (getBCHDigit(d) - getBCHDigit(G15) ) );
+      }
+      return ( (data << 10) | d) ^ G15_MASK;
+    };
+
+    _this.getBCHTypeNumber = function(data) {
+      var d = data << 12;
+      while (getBCHDigit(d) - getBCHDigit(G18) >= 0) {
+        d ^= (G18 << (getBCHDigit(d) - getBCHDigit(G18) ) );
+      }
+      return (data << 12) | d;
+    };
+
+    _this.getPatternPosition = function(typeNumber) {
+      return PATTERN_POSITION_TABLE[typeNumber - 1];
+    };
+
+    _this.getMaskFunction = function(maskPattern) {
+
+      switch (maskPattern) {
+
+      case QRMaskPattern.PATTERN000 :
+        return function(i, j) { return (i + j) % 2 == 0; };
+      case QRMaskPattern.PATTERN001 :
+        return function(i, j) { return i % 2 == 0; };
+      case QRMaskPattern.PATTERN010 :
+        return function(i, j) { return j % 3 == 0; };
+      case QRMaskPattern.PATTERN011 :
+        return function(i, j) { return (i + j) % 3 == 0; };
+      case QRMaskPattern.PATTERN100 :
+        return function(i, j) { return (Math.floor(i / 2) + Math.floor(j / 3) ) % 2 == 0; };
+      case QRMaskPattern.PATTERN101 :
+        return function(i, j) { return (i * j) % 2 + (i * j) % 3 == 0; };
+      case QRMaskPattern.PATTERN110 :
+        return function(i, j) { return ( (i * j) % 2 + (i * j) % 3) % 2 == 0; };
+      case QRMaskPattern.PATTERN111 :
+        return function(i, j) { return ( (i * j) % 3 + (i + j) % 2) % 2 == 0; };
+
+      default :
+        throw 'bad maskPattern:' + maskPattern;
+      }
+    };
+
+    _this.getErrorCorrectPolynomial = function(errorCorrectLength) {
+      var a = qrPolynomial([1], 0);
+      for (var i = 0; i < errorCorrectLength; i += 1) {
+        a = a.multiply(qrPolynomial([1, QRMath.gexp(i)], 0) );
+      }
+      return a;
+    };
+
+    _this.getLengthInBits = function(mode, type) {
+
+      if (1 <= type && type < 10) {
+
+        // 1 - 9
+
+        switch(mode) {
+        case QRMode.MODE_NUMBER    : return 10;
+        case QRMode.MODE_ALPHA_NUM : return 9;
+        case QRMode.MODE_8BIT_BYTE : return 8;
+        case QRMode.MODE_KANJI     : return 8;
+        default :
+          throw 'mode:' + mode;
+        }
+
+      } else if (type < 27) {
+
+        // 10 - 26
+
+        switch(mode) {
+        case QRMode.MODE_NUMBER    : return 12;
+        case QRMode.MODE_ALPHA_NUM : return 11;
+        case QRMode.MODE_8BIT_BYTE : return 16;
+        case QRMode.MODE_KANJI     : return 10;
+        default :
+          throw 'mode:' + mode;
+        }
+
+      } else if (type < 41) {
+
+        // 27 - 40
+
+        switch(mode) {
+        case QRMode.MODE_NUMBER    : return 14;
+        case QRMode.MODE_ALPHA_NUM : return 13;
+        case QRMode.MODE_8BIT_BYTE : return 16;
+        case QRMode.MODE_KANJI     : return 12;
+        default :
+          throw 'mode:' + mode;
+        }
+
+      } else {
+        throw 'type:' + type;
+      }
+    };
+
+    _this.getLostPoint = function(qrcode) {
+
+      var moduleCount = qrcode.getModuleCount();
+
+      var lostPoint = 0;
+
+      // LEVEL1
+
+      for (var row = 0; row < moduleCount; row += 1) {
+        for (var col = 0; col < moduleCount; col += 1) {
+
+          var sameCount = 0;
+          var dark = qrcode.isDark(row, col);
+
+          for (var r = -1; r <= 1; r += 1) {
+
+            if (row + r < 0 || moduleCount <= row + r) {
+              continue;
+            }
+
+            for (var c = -1; c <= 1; c += 1) {
+
+              if (col + c < 0 || moduleCount <= col + c) {
+                continue;
+              }
+
+              if (r == 0 && c == 0) {
+                continue;
+              }
+
+              if (dark == qrcode.isDark(row + r, col + c) ) {
+                sameCount += 1;
+              }
+            }
+          }
+
+          if (sameCount > 5) {
+            lostPoint += (3 + sameCount - 5);
+          }
+        }
+      };
+
+      // LEVEL2
+
+      for (var row = 0; row < moduleCount - 1; row += 1) {
+        for (var col = 0; col < moduleCount - 1; col += 1) {
+          var count = 0;
+          if (qrcode.isDark(row, col) ) count += 1;
+          if (qrcode.isDark(row + 1, col) ) count += 1;
+          if (qrcode.isDark(row, col + 1) ) count += 1;
+          if (qrcode.isDark(row + 1, col + 1) ) count += 1;
+          if (count == 0 || count == 4) {
+            lostPoint += 3;
+          }
+        }
+      }
+
+      // LEVEL3
+
+      for (var row = 0; row < moduleCount; row += 1) {
+        for (var col = 0; col < moduleCount - 6; col += 1) {
+          if (qrcode.isDark(row, col)
+              && !qrcode.isDark(row, col + 1)
+              &&  qrcode.isDark(row, col + 2)
+              &&  qrcode.isDark(row, col + 3)
+              &&  qrcode.isDark(row, col + 4)
+              && !qrcode.isDark(row, col + 5)
+              &&  qrcode.isDark(row, col + 6) ) {
+            lostPoint += 40;
+          }
+        }
+      }
+
+      for (var col = 0; col < moduleCount; col += 1) {
+        for (var row = 0; row < moduleCount - 6; row += 1) {
+          if (qrcode.isDark(row, col)
+              && !qrcode.isDark(row + 1, col)
+              &&  qrcode.isDark(row + 2, col)
+              &&  qrcode.isDark(row + 3, col)
+              &&  qrcode.isDark(row + 4, col)
+              && !qrcode.isDark(row + 5, col)
+              &&  qrcode.isDark(row + 6, col) ) {
+            lostPoint += 40;
+          }
+        }
+      }
+
+      // LEVEL4
+
+      var darkCount = 0;
+
+      for (var col = 0; col < moduleCount; col += 1) {
+        for (var row = 0; row < moduleCount; row += 1) {
+          if (qrcode.isDark(row, col) ) {
+            darkCount += 1;
+          }
+        }
+      }
+
+      var ratio = Math.abs(100 * darkCount / moduleCount / moduleCount - 50) / 5;
+      lostPoint += ratio * 10;
+
+      return lostPoint;
+    };
+
+    return _this;
+  }();
+
+  //---------------------------------------------------------------------
+  // QRMath
+  //---------------------------------------------------------------------
+
+  var QRMath = function() {
+
+    var EXP_TABLE = new Array(256);
+    var LOG_TABLE = new Array(256);
+
+    // initialize tables
+    for (var i = 0; i < 8; i += 1) {
+      EXP_TABLE[i] = 1 << i;
+    }
+    for (var i = 8; i < 256; i += 1) {
+      EXP_TABLE[i] = EXP_TABLE[i - 4]
+        ^ EXP_TABLE[i - 5]
+        ^ EXP_TABLE[i - 6]
+        ^ EXP_TABLE[i - 8];
+    }
+    for (var i = 0; i < 255; i += 1) {
+      LOG_TABLE[EXP_TABLE[i] ] = i;
+    }
+
+    var _this = {};
+
+    _this.glog = function(n) {
+
+      if (n < 1) {
+        throw 'glog(' + n + ')';
+      }
+
+      return LOG_TABLE[n];
+    };
+
+    _this.gexp = function(n) {
+
+      while (n < 0) {
+        n += 255;
+      }
+
+      while (n >= 256) {
+        n -= 255;
+      }
+
+      return EXP_TABLE[n];
+    };
+
+    return _this;
+  }();
+
+  //---------------------------------------------------------------------
+  // qrPolynomial
+  //---------------------------------------------------------------------
+
+  function qrPolynomial(num, shift) {
+
+    if (typeof num.length == 'undefined') {
+      throw num.length + '/' + shift;
+    }
+
+    var _num = function() {
+      var offset = 0;
+      while (offset < num.length && num[offset] == 0) {
+        offset += 1;
+      }
+      var _num = new Array(num.length - offset + shift);
+      for (var i = 0; i < num.length - offset; i += 1) {
+        _num[i] = num[i + offset];
+      }
+      return _num;
+    }();
+
+    var _this = {};
+
+    _this.getAt = function(index) {
+      return _num[index];
+    };
+
+    _this.getLength = function() {
+      return _num.length;
+    };
+
+    _this.multiply = function(e) {
+
+      var num = new Array(_this.getLength() + e.getLength() - 1);
+
+      for (var i = 0; i < _this.getLength(); i += 1) {
+        for (var j = 0; j < e.getLength(); j += 1) {
+          num[i + j] ^= QRMath.gexp(QRMath.glog(_this.getAt(i) ) + QRMath.glog(e.getAt(j) ) );
+        }
+      }
+
+      return qrPolynomial(num, 0);
+    };
+
+    _this.mod = function(e) {
+
+      if (_this.getLength() - e.getLength() < 0) {
+        return _this;
+      }
+
+      var ratio = QRMath.glog(_this.getAt(0) ) - QRMath.glog(e.getAt(0) );
+
+      var num = new Array(_this.getLength() );
+      for (var i = 0; i < _this.getLength(); i += 1) {
+        num[i] = _this.getAt(i);
+      }
+
+      for (var i = 0; i < e.getLength(); i += 1) {
+        num[i] ^= QRMath.gexp(QRMath.glog(e.getAt(i) ) + ratio);
+      }
+
+      // recursive call
+      return qrPolynomial(num, 0).mod(e);
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // QRRSBlock
+  //---------------------------------------------------------------------
+
+  var QRRSBlock = function() {
+
+    var RS_BLOCK_TABLE = [
+
+      // L
+      // M
+      // Q
+      // H
+
+      // 1
+      [1, 26, 19],
+      [1, 26, 16],
+      [1, 26, 13],
+      [1, 26, 9],
+
+      // 2
+      [1, 44, 34],
+      [1, 44, 28],
+      [1, 44, 22],
+      [1, 44, 16],
+
+      // 3
+      [1, 70, 55],
+      [1, 70, 44],
+      [2, 35, 17],
+      [2, 35, 13],
+
+      // 4
+      [1, 100, 80],
+      [2, 50, 32],
+      [2, 50, 24],
+      [4, 25, 9],
+
+      // 5
+      [1, 134, 108],
+      [2, 67, 43],
+      [2, 33, 15, 2, 34, 16],
+      [2, 33, 11, 2, 34, 12],
+
+      // 6
+      [2, 86, 68],
+      [4, 43, 27],
+      [4, 43, 19],
+      [4, 43, 15],
+
+      // 7
+      [2, 98, 78],
+      [4, 49, 31],
+      [2, 32, 14, 4, 33, 15],
+      [4, 39, 13, 1, 40, 14],
+
+      // 8
+      [2, 121, 97],
+      [2, 60, 38, 2, 61, 39],
+      [4, 40, 18, 2, 41, 19],
+      [4, 40, 14, 2, 41, 15],
+
+      // 9
+      [2, 146, 116],
+      [3, 58, 36, 2, 59, 37],
+      [4, 36, 16, 4, 37, 17],
+      [4, 36, 12, 4, 37, 13],
+
+      // 10
+      [2, 86, 68, 2, 87, 69],
+      [4, 69, 43, 1, 70, 44],
+      [6, 43, 19, 2, 44, 20],
+      [6, 43, 15, 2, 44, 16],
+
+      // 11
+      [4, 101, 81],
+      [1, 80, 50, 4, 81, 51],
+      [4, 50, 22, 4, 51, 23],
+      [3, 36, 12, 8, 37, 13],
+
+      // 12
+      [2, 116, 92, 2, 117, 93],
+      [6, 58, 36, 2, 59, 37],
+      [4, 46, 20, 6, 47, 21],
+      [7, 42, 14, 4, 43, 15],
+
+      // 13
+      [4, 133, 107],
+      [8, 59, 37, 1, 60, 38],
+      [8, 44, 20, 4, 45, 21],
+      [12, 33, 11, 4, 34, 12],
+
+      // 14
+      [3, 145, 115, 1, 146, 116],
+      [4, 64, 40, 5, 65, 41],
+      [11, 36, 16, 5, 37, 17],
+      [11, 36, 12, 5, 37, 13],
+
+      // 15
+      [5, 109, 87, 1, 110, 88],
+      [5, 65, 41, 5, 66, 42],
+      [5, 54, 24, 7, 55, 25],
+      [11, 36, 12, 7, 37, 13],
+
+      // 16
+      [5, 122, 98, 1, 123, 99],
+      [7, 73, 45, 3, 74, 46],
+      [15, 43, 19, 2, 44, 20],
+      [3, 45, 15, 13, 46, 16],
+
+      // 17
+      [1, 135, 107, 5, 136, 108],
+      [10, 74, 46, 1, 75, 47],
+      [1, 50, 22, 15, 51, 23],
+      [2, 42, 14, 17, 43, 15],
+
+      // 18
+      [5, 150, 120, 1, 151, 121],
+      [9, 69, 43, 4, 70, 44],
+      [17, 50, 22, 1, 51, 23],
+      [2, 42, 14, 19, 43, 15],
+
+      // 19
+      [3, 141, 113, 4, 142, 114],
+      [3, 70, 44, 11, 71, 45],
+      [17, 47, 21, 4, 48, 22],
+      [9, 39, 13, 16, 40, 14],
+
+      // 20
+      [3, 135, 107, 5, 136, 108],
+      [3, 67, 41, 13, 68, 42],
+      [15, 54, 24, 5, 55, 25],
+      [15, 43, 15, 10, 44, 16],
+
+      // 21
+      [4, 144, 116, 4, 145, 117],
+      [17, 68, 42],
+      [17, 50, 22, 6, 51, 23],
+      [19, 46, 16, 6, 47, 17],
+
+      // 22
+      [2, 139, 111, 7, 140, 112],
+      [17, 74, 46],
+      [7, 54, 24, 16, 55, 25],
+      [34, 37, 13],
+
+      // 23
+      [4, 151, 121, 5, 152, 122],
+      [4, 75, 47, 14, 76, 48],
+      [11, 54, 24, 14, 55, 25],
+      [16, 45, 15, 14, 46, 16],
+
+      // 24
+      [6, 147, 117, 4, 148, 118],
+      [6, 73, 45, 14, 74, 46],
+      [11, 54, 24, 16, 55, 25],
+      [30, 46, 16, 2, 47, 17],
+
+      // 25
+      [8, 132, 106, 4, 133, 107],
+      [8, 75, 47, 13, 76, 48],
+      [7, 54, 24, 22, 55, 25],
+      [22, 45, 15, 13, 46, 16],
+
+      // 26
+      [10, 142, 114, 2, 143, 115],
+      [19, 74, 46, 4, 75, 47],
+      [28, 50, 22, 6, 51, 23],
+      [33, 46, 16, 4, 47, 17],
+
+      // 27
+      [8, 152, 122, 4, 153, 123],
+      [22, 73, 45, 3, 74, 46],
+      [8, 53, 23, 26, 54, 24],
+      [12, 45, 15, 28, 46, 16],
+
+      // 28
+      [3, 147, 117, 10, 148, 118],
+      [3, 73, 45, 23, 74, 46],
+      [4, 54, 24, 31, 55, 25],
+      [11, 45, 15, 31, 46, 16],
+
+      // 29
+      [7, 146, 116, 7, 147, 117],
+      [21, 73, 45, 7, 74, 46],
+      [1, 53, 23, 37, 54, 24],
+      [19, 45, 15, 26, 46, 16],
+
+      // 30
+      [5, 145, 115, 10, 146, 116],
+      [19, 75, 47, 10, 76, 48],
+      [15, 54, 24, 25, 55, 25],
+      [23, 45, 15, 25, 46, 16],
+
+      // 31
+      [13, 145, 115, 3, 146, 116],
+      [2, 74, 46, 29, 75, 47],
+      [42, 54, 24, 1, 55, 25],
+      [23, 45, 15, 28, 46, 16],
+
+      // 32
+      [17, 145, 115],
+      [10, 74, 46, 23, 75, 47],
+      [10, 54, 24, 35, 55, 25],
+      [19, 45, 15, 35, 46, 16],
+
+      // 33
+      [17, 145, 115, 1, 146, 116],
+      [14, 74, 46, 21, 75, 47],
+      [29, 54, 24, 19, 55, 25],
+      [11, 45, 15, 46, 46, 16],
+
+      // 34
+      [13, 145, 115, 6, 146, 116],
+      [14, 74, 46, 23, 75, 47],
+      [44, 54, 24, 7, 55, 25],
+      [59, 46, 16, 1, 47, 17],
+
+      // 35
+      [12, 151, 121, 7, 152, 122],
+      [12, 75, 47, 26, 76, 48],
+      [39, 54, 24, 14, 55, 25],
+      [22, 45, 15, 41, 46, 16],
+
+      // 36
+      [6, 151, 121, 14, 152, 122],
+      [6, 75, 47, 34, 76, 48],
+      [46, 54, 24, 10, 55, 25],
+      [2, 45, 15, 64, 46, 16],
+
+      // 37
+      [17, 152, 122, 4, 153, 123],
+      [29, 74, 46, 14, 75, 47],
+      [49, 54, 24, 10, 55, 25],
+      [24, 45, 15, 46, 46, 16],
+
+      // 38
+      [4, 152, 122, 18, 153, 123],
+      [13, 74, 46, 32, 75, 47],
+      [48, 54, 24, 14, 55, 25],
+      [42, 45, 15, 32, 46, 16],
+
+      // 39
+      [20, 147, 117, 4, 148, 118],
+      [40, 75, 47, 7, 76, 48],
+      [43, 54, 24, 22, 55, 25],
+      [10, 45, 15, 67, 46, 16],
+
+      // 40
+      [19, 148, 118, 6, 149, 119],
+      [18, 75, 47, 31, 76, 48],
+      [34, 54, 24, 34, 55, 25],
+      [20, 45, 15, 61, 46, 16]
+    ];
+
+    var qrRSBlock = function(totalCount, dataCount) {
+      var _this = {};
+      _this.totalCount = totalCount;
+      _this.dataCount = dataCount;
+      return _this;
+    };
+
+    var _this = {};
+
+    var getRsBlockTable = function(typeNumber, errorCorrectionLevel) {
+
+      switch(errorCorrectionLevel) {
+      case QRErrorCorrectionLevel.L :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 0];
+      case QRErrorCorrectionLevel.M :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 1];
+      case QRErrorCorrectionLevel.Q :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 2];
+      case QRErrorCorrectionLevel.H :
+        return RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 3];
+      default :
+        return undefined;
+      }
+    };
+
+    _this.getRSBlocks = function(typeNumber, errorCorrectionLevel) {
+
+      var rsBlock = getRsBlockTable(typeNumber, errorCorrectionLevel);
+
+      if (typeof rsBlock == 'undefined') {
+        throw 'bad rs block @ typeNumber:' + typeNumber +
+            '/errorCorrectionLevel:' + errorCorrectionLevel;
+      }
+
+      var length = rsBlock.length / 3;
+
+      var list = [];
+
+      for (var i = 0; i < length; i += 1) {
+
+        var count = rsBlock[i * 3 + 0];
+        var totalCount = rsBlock[i * 3 + 1];
+        var dataCount = rsBlock[i * 3 + 2];
+
+        for (var j = 0; j < count; j += 1) {
+          list.push(qrRSBlock(totalCount, dataCount) );
+        }
+      }
+
+      return list;
+    };
+
+    return _this;
+  }();
+
+  //---------------------------------------------------------------------
+  // qrBitBuffer
+  //---------------------------------------------------------------------
+
+  var qrBitBuffer = function() {
+
+    var _buffer = [];
+    var _length = 0;
+
+    var _this = {};
+
+    _this.getBuffer = function() {
+      return _buffer;
+    };
+
+    _this.getAt = function(index) {
+      var bufIndex = Math.floor(index / 8);
+      return ( (_buffer[bufIndex] >>> (7 - index % 8) ) & 1) == 1;
+    };
+
+    _this.put = function(num, length) {
+      for (var i = 0; i < length; i += 1) {
+        _this.putBit( ( (num >>> (length - i - 1) ) & 1) == 1);
+      }
+    };
+
+    _this.getLengthInBits = function() {
+      return _length;
+    };
+
+    _this.putBit = function(bit) {
+
+      var bufIndex = Math.floor(_length / 8);
+      if (_buffer.length <= bufIndex) {
+        _buffer.push(0);
+      }
+
+      if (bit) {
+        _buffer[bufIndex] |= (0x80 >>> (_length % 8) );
+      }
+
+      _length += 1;
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qrNumber
+  //---------------------------------------------------------------------
+
+  var qrNumber = function(data) {
+
+    var _mode = QRMode.MODE_NUMBER;
+    var _data = data;
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return _data.length;
+    };
+
+    _this.write = function(buffer) {
+
+      var data = _data;
+
+      var i = 0;
+
+      while (i + 2 < data.length) {
+        buffer.put(strToNum(data.substring(i, i + 3) ), 10);
+        i += 3;
+      }
+
+      if (i < data.length) {
+        if (data.length - i == 1) {
+          buffer.put(strToNum(data.substring(i, i + 1) ), 4);
+        } else if (data.length - i == 2) {
+          buffer.put(strToNum(data.substring(i, i + 2) ), 7);
+        }
+      }
+    };
+
+    var strToNum = function(s) {
+      var num = 0;
+      for (var i = 0; i < s.length; i += 1) {
+        num = num * 10 + chatToNum(s.charAt(i) );
+      }
+      return num;
+    };
+
+    var chatToNum = function(c) {
+      if ('0' <= c && c <= '9') {
+        return c.charCodeAt(0) - '0'.charCodeAt(0);
+      }
+      throw 'illegal char :' + c;
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qrAlphaNum
+  //---------------------------------------------------------------------
+
+  var qrAlphaNum = function(data) {
+
+    var _mode = QRMode.MODE_ALPHA_NUM;
+    var _data = data;
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return _data.length;
+    };
+
+    _this.write = function(buffer) {
+
+      var s = _data;
+
+      var i = 0;
+
+      while (i + 1 < s.length) {
+        buffer.put(
+          getCode(s.charAt(i) ) * 45 +
+          getCode(s.charAt(i + 1) ), 11);
+        i += 2;
+      }
+
+      if (i < s.length) {
+        buffer.put(getCode(s.charAt(i) ), 6);
+      }
+    };
+
+    var getCode = function(c) {
+
+      if ('0' <= c && c <= '9') {
+        return c.charCodeAt(0) - '0'.charCodeAt(0);
+      } else if ('A' <= c && c <= 'Z') {
+        return c.charCodeAt(0) - 'A'.charCodeAt(0) + 10;
+      } else {
+        switch (c) {
+        case ' ' : return 36;
+        case '$' : return 37;
+        case '%' : return 38;
+        case '*' : return 39;
+        case '+' : return 40;
+        case '-' : return 41;
+        case '.' : return 42;
+        case '/' : return 43;
+        case ':' : return 44;
+        default :
+          throw 'illegal char :' + c;
+        }
+      }
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qr8BitByte
+  //---------------------------------------------------------------------
+
+  var qr8BitByte = function(data) {
+
+    var _mode = QRMode.MODE_8BIT_BYTE;
+    var _data = data;
+    var _bytes = qrcode.stringToBytes(data);
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return _bytes.length;
+    };
+
+    _this.write = function(buffer) {
+      for (var i = 0; i < _bytes.length; i += 1) {
+        buffer.put(_bytes[i], 8);
+      }
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // qrKanji
+  //---------------------------------------------------------------------
+
+  var qrKanji = function(data) {
+
+    var _mode = QRMode.MODE_KANJI;
+    var _data = data;
+
+    var stringToBytes = qrcode.stringToBytesFuncs['SJIS'];
+    if (!stringToBytes) {
+      throw 'sjis not supported.';
+    }
+    !function(c, code) {
+      // self test for sjis support.
+      var test = stringToBytes(c);
+      if (test.length != 2 || ( (test[0] << 8) | test[1]) != code) {
+        throw 'sjis not supported.';
+      }
+    }('\u53cb', 0x9746);
+
+    var _bytes = stringToBytes(data);
+
+    var _this = {};
+
+    _this.getMode = function() {
+      return _mode;
+    };
+
+    _this.getLength = function(buffer) {
+      return ~~(_bytes.length / 2);
+    };
+
+    _this.write = function(buffer) {
+
+      var data = _bytes;
+
+      var i = 0;
+
+      while (i + 1 < data.length) {
+
+        var c = ( (0xff & data[i]) << 8) | (0xff & data[i + 1]);
+
+        if (0x8140 <= c && c <= 0x9FFC) {
+          c -= 0x8140;
+        } else if (0xE040 <= c && c <= 0xEBBF) {
+          c -= 0xC140;
+        } else {
+          throw 'illegal char at ' + (i + 1) + '/' + c;
+        }
+
+        c = ( (c >>> 8) & 0xff) * 0xC0 + (c & 0xff);
+
+        buffer.put(c, 13);
+
+        i += 2;
+      }
+
+      if (i < data.length) {
+        throw 'illegal char at ' + (i + 1);
+      }
+    };
+
+    return _this;
+  };
+
+  //=====================================================================
+  // GIF Support etc.
+  //
+
+  //---------------------------------------------------------------------
+  // byteArrayOutputStream
+  //---------------------------------------------------------------------
+
+  var byteArrayOutputStream = function() {
+
+    var _bytes = [];
+
+    var _this = {};
+
+    _this.writeByte = function(b) {
+      _bytes.push(b & 0xff);
+    };
+
+    _this.writeShort = function(i) {
+      _this.writeByte(i);
+      _this.writeByte(i >>> 8);
+    };
+
+    _this.writeBytes = function(b, off, len) {
+      off = off || 0;
+      len = len || b.length;
+      for (var i = 0; i < len; i += 1) {
+        _this.writeByte(b[i + off]);
+      }
+    };
+
+    _this.writeString = function(s) {
+      for (var i = 0; i < s.length; i += 1) {
+        _this.writeByte(s.charCodeAt(i) );
+      }
+    };
+
+    _this.toByteArray = function() {
+      return _bytes;
+    };
+
+    _this.toString = function() {
+      var s = '';
+      s += '[';
+      for (var i = 0; i < _bytes.length; i += 1) {
+        if (i > 0) {
+          s += ',';
+        }
+        s += _bytes[i];
+      }
+      s += ']';
+      return s;
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // base64EncodeOutputStream
+  //---------------------------------------------------------------------
+
+  var base64EncodeOutputStream = function() {
+
+    var _buffer = 0;
+    var _buflen = 0;
+    var _length = 0;
+    var _base64 = '';
+
+    var _this = {};
+
+    var writeEncoded = function(b) {
+      _base64 += String.fromCharCode(encode(b & 0x3f) );
+    };
+
+    var encode = function(n) {
+      if (n < 0) {
+        // error.
+      } else if (n < 26) {
+        return 0x41 + n;
+      } else if (n < 52) {
+        return 0x61 + (n - 26);
+      } else if (n < 62) {
+        return 0x30 + (n - 52);
+      } else if (n == 62) {
+        return 0x2b;
+      } else if (n == 63) {
+        return 0x2f;
+      }
+      throw 'n:' + n;
+    };
+
+    _this.writeByte = function(n) {
+
+      _buffer = (_buffer << 8) | (n & 0xff);
+      _buflen += 8;
+      _length += 1;
+
+      while (_buflen >= 6) {
+        writeEncoded(_buffer >>> (_buflen - 6) );
+        _buflen -= 6;
+      }
+    };
+
+    _this.flush = function() {
+
+      if (_buflen > 0) {
+        writeEncoded(_buffer << (6 - _buflen) );
+        _buffer = 0;
+        _buflen = 0;
+      }
+
+      if (_length % 3 != 0) {
+        // padding
+        var padlen = 3 - _length % 3;
+        for (var i = 0; i < padlen; i += 1) {
+          _base64 += '=';
+        }
+      }
+    };
+
+    _this.toString = function() {
+      return _base64;
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // base64DecodeInputStream
+  //---------------------------------------------------------------------
+
+  var base64DecodeInputStream = function(str) {
+
+    var _str = str;
+    var _pos = 0;
+    var _buffer = 0;
+    var _buflen = 0;
+
+    var _this = {};
+
+    _this.read = function() {
+
+      while (_buflen < 8) {
+
+        if (_pos >= _str.length) {
+          if (_buflen == 0) {
+            return -1;
+          }
+          throw 'unexpected end of file./' + _buflen;
+        }
+
+        var c = _str.charAt(_pos);
+        _pos += 1;
+
+        if (c == '=') {
+          _buflen = 0;
+          return -1;
+        } else if (c.match(/^\s$/) ) {
+          // ignore if whitespace.
+          continue;
+        }
+
+        _buffer = (_buffer << 6) | decode(c.charCodeAt(0) );
+        _buflen += 6;
+      }
+
+      var n = (_buffer >>> (_buflen - 8) ) & 0xff;
+      _buflen -= 8;
+      return n;
+    };
+
+    var decode = function(c) {
+      if (0x41 <= c && c <= 0x5a) {
+        return c - 0x41;
+      } else if (0x61 <= c && c <= 0x7a) {
+        return c - 0x61 + 26;
+      } else if (0x30 <= c && c <= 0x39) {
+        return c - 0x30 + 52;
+      } else if (c == 0x2b) {
+        return 62;
+      } else if (c == 0x2f) {
+        return 63;
+      } else {
+        throw 'c:' + c;
+      }
+    };
+
+    return _this;
+  };
+
+  //---------------------------------------------------------------------
+  // gifImage (B/W)
+  //---------------------------------------------------------------------
+
+  var gifImage = function(width, height) {
+
+    var _width = width;
+    var _height = height;
+    var _data = new Array(width * height);
+
+    var _this = {};
+
+    _this.setPixel = function(x, y, pixel) {
+      _data[y * _width + x] = pixel;
+    };
+
+    _this.write = function(out) {
+
+      //---------------------------------
+      // GIF Signature
+
+      out.writeString('GIF87a');
+
+      //---------------------------------
+      // Screen Descriptor
+
+      out.writeShort(_width);
+      out.writeShort(_height);
+
+      out.writeByte(0x80); // 2bit
+      out.writeByte(0);
+      out.writeByte(0);
+
+      //---------------------------------
+      // Global Color Map
+
+      // black
+      out.writeByte(0x00);
+      out.writeByte(0x00);
+      out.writeByte(0x00);
+
+      // white
+      out.writeByte(0xff);
+      out.writeByte(0xff);
+      out.writeByte(0xff);
+
+      //---------------------------------
+      // Image Descriptor
+
+      out.writeString(',');
+      out.writeShort(0);
+      out.writeShort(0);
+      out.writeShort(_width);
+      out.writeShort(_height);
+      out.writeByte(0);
+
+      //---------------------------------
+      // Local Color Map
+
+      //---------------------------------
+      // Raster Data
+
+      var lzwMinCodeSize = 2;
+      var raster = getLZWRaster(lzwMinCodeSize);
+
+      out.writeByte(lzwMinCodeSize);
+
+      var offset = 0;
+
+      while (raster.length - offset > 255) {
+        out.writeByte(255);
+        out.writeBytes(raster, offset, 255);
+        offset += 255;
+      }
+
+      out.writeByte(raster.length - offset);
+      out.writeBytes(raster, offset, raster.length - offset);
+      out.writeByte(0x00);
+
+      //---------------------------------
+      // GIF Terminator
+      out.writeString(';');
+    };
+
+    var bitOutputStream = function(out) {
+
+      var _out = out;
+      var _bitLength = 0;
+      var _bitBuffer = 0;
+
+      var _this = {};
+
+      _this.write = function(data, length) {
+
+        if ( (data >>> length) != 0) {
+          throw 'length over';
+        }
+
+        while (_bitLength + length >= 8) {
+          _out.writeByte(0xff & ( (data << _bitLength) | _bitBuffer) );
+          length -= (8 - _bitLength);
+          data >>>= (8 - _bitLength);
+          _bitBuffer = 0;
+          _bitLength = 0;
+        }
+
+        _bitBuffer = (data << _bitLength) | _bitBuffer;
+        _bitLength = _bitLength + length;
+      };
+
+      _this.flush = function() {
+        if (_bitLength > 0) {
+          _out.writeByte(_bitBuffer);
+        }
+      };
+
+      return _this;
+    };
+
+    var getLZWRaster = function(lzwMinCodeSize) {
+
+      var clearCode = 1 << lzwMinCodeSize;
+      var endCode = (1 << lzwMinCodeSize) + 1;
+      var bitLength = lzwMinCodeSize + 1;
+
+      // Setup LZWTable
+      var table = lzwTable();
+
+      for (var i = 0; i < clearCode; i += 1) {
+        table.add(String.fromCharCode(i) );
+      }
+      table.add(String.fromCharCode(clearCode) );
+      table.add(String.fromCharCode(endCode) );
+
+      var byteOut = byteArrayOutputStream();
+      var bitOut = bitOutputStream(byteOut);
+
+      // clear code
+      bitOut.write(clearCode, bitLength);
+
+      var dataIndex = 0;
+
+      var s = String.fromCharCode(_data[dataIndex]);
+      dataIndex += 1;
+
+      while (dataIndex < _data.length) {
+
+        var c = String.fromCharCode(_data[dataIndex]);
+        dataIndex += 1;
+
+        if (table.contains(s + c) ) {
+
+          s = s + c;
+
+        } else {
+
+          bitOut.write(table.indexOf(s), bitLength);
+
+          if (table.size() < 0xfff) {
+
+            if (table.size() == (1 << bitLength) ) {
+              bitLength += 1;
+            }
+
+            table.add(s + c);
+          }
+
+          s = c;
+        }
+      }
+
+      bitOut.write(table.indexOf(s), bitLength);
+
+      // end code
+      bitOut.write(endCode, bitLength);
+
+      bitOut.flush();
+
+      return byteOut.toByteArray();
+    };
+
+    var lzwTable = function() {
+
+      var _map = {};
+      var _size = 0;
+
+      var _this = {};
+
+      _this.add = function(key) {
+        if (_this.contains(key) ) {
+          throw 'dup key:' + key;
+        }
+        _map[key] = _size;
+        _size += 1;
+      };
+
+      _this.size = function() {
+        return _size;
+      };
+
+      _this.indexOf = function(key) {
+        return _map[key];
+      };
+
+      _this.contains = function(key) {
+        return typeof _map[key] != 'undefined';
+      };
+
+      return _this;
+    };
+
+    return _this;
+  };
+
+  var createDataURL = function(width, height, getPixel) {
+    var gif = gifImage(width, height);
+    for (var y = 0; y < height; y += 1) {
+      for (var x = 0; x < width; x += 1) {
+        gif.setPixel(x, y, getPixel(x, y) );
+      }
+    }
+
+    var b = byteArrayOutputStream();
+    gif.write(b);
+
+    var base64 = base64EncodeOutputStream();
+    var bytes = b.toByteArray();
+    for (var i = 0; i < bytes.length; i += 1) {
+      base64.writeByte(bytes[i]);
+    }
+    base64.flush();
+
+    return 'data:image/gif;base64,' + base64;
+  };
+
+  //---------------------------------------------------------------------
+  // returns qrcode function.
+
+  return qrcode;
+}();
+
+// multibyte support
+!function() {
+
+  qrcode.stringToBytesFuncs['UTF-8'] = function(s) {
+    // http://stackoverflow.com/questions/18729405/how-to-convert-utf8-string-to-byte-array
+    function toUTF8Array(str) {
+      var utf8 = [];
+      for (var i=0; i < str.length; i++) {
+        var charcode = str.charCodeAt(i);
+        if (charcode < 0x80) utf8.push(charcode);
+        else if (charcode < 0x800) {
+          utf8.push(0xc0 | (charcode >> 6),
+              0x80 | (charcode & 0x3f));
+        }
+        else if (charcode < 0xd800 || charcode >= 0xe000) {
+          utf8.push(0xe0 | (charcode >> 12),
+              0x80 | ((charcode>>6) & 0x3f),
+              0x80 | (charcode & 0x3f));
+        }
+        // surrogate pair
+        else {
+          i++;
+          // UTF-16 encodes 0x10000-0x10FFFF by
+          // subtracting 0x10000 and splitting the
+          // 20 bits of 0x0-0xFFFFF into two halves
+          charcode = 0x10000 + (((charcode & 0x3ff)<<10)
+            | (str.charCodeAt(i) & 0x3ff));
+          utf8.push(0xf0 | (charcode >>18),
+              0x80 | ((charcode>>12) & 0x3f),
+              0x80 | ((charcode>>6) & 0x3f),
+              0x80 | (charcode & 0x3f));
+        }
+      }
+      return utf8;
+    }
+    return toUTF8Array(s);
+  };
+
+}();
+
+(function (factory) {
+  if (typeof define === 'function' && define.amd) {
+      define([], factory);
+  } else if (typeof exports === 'object') {
+      module.exports = factory();
+  }
+}(function () {
+    return qrcode;
+}));
+</script>
+<script>
+(()=>{
+/* ================= utilidades ================= */
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const int=n=>(+n||0).toLocaleString('pt-BR');
+const fDT=ts=>ts?new Date(ts).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'—';
+const fD=ts=>new Date(ts).toLocaleDateString('pt-BR');
+const iso=d=>{const x=new Date(d);x.setMinutes(x.getMinutes()-x.getTimezoneOffset());return x.toISOString().slice(0,10)};
+const ini=s=>new Date(s+'T00:00:00').getTime(), fim=s=>new Date(s+'T23:59:59.999').getTime();
+const UP=s=>String(s??'').toUpperCase();
+let tt;function toast(m,ok){let t=$('.toast');if(!t){t=document.createElement('div');document.body.append(t)}t.className='toast'+(ok?' ok':'');t.textContent=m;t.hidden=false;clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,3400)}
+let actx;function beep(ok){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const o=actx.createOscillator(),g=actx.createGain();o.type=ok?'sine':'square';o.frequency.value=ok?1046:220;g.gain.value=.12;o.connect(g).connect(actx.destination);o.start();o.stop(actx.currentTime+(ok?.12:.4))}catch(e){}}
+function baixar(nome,txt,tipo){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:tipo}));a.download=nome;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+function imprimir(html){$('#print').innerHTML=html;setTimeout(()=>print(),80)}
+const csv=L=>'﻿'+L.map(r=>r.map(c=>`"${String(c??'').replace(/"/g,'""')}"`).join(';')).join('\r\n');
+
+/* ================= dados (ficam neste computador) ================= */
+const K={cad:'c2_cad',lanc:'c2_lanc',hist:'c2_hist',unid:'c2_unid',user:'c2_user',pub:'c2_pub'};
+function ler(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}}
+let avisoCheio=false;
+function gravar(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){if(!avisoCheio){avisoCheio=true;alert('Não foi possível salvar: o armazenamento deste navegador está cheio ou bloqueado.\n\nVá em Sistema → Baixar backup agora para não perder dados.')}return false}}
+let CAD=ler(K.cad,null)||{setores:[],postos:[],materiais:[]};
+let LANC=ler(K.lanc,[]),HIST=ler(K.hist,[]),UNID=ler(K.unid,'CME — Expurgo'),USER=ler(K.user,'');
+function salvaCad(){gravar(K.cad,CAD);if(NUVEM.ativo&&LOGADO)NUVEM.salvarCadastro({setores:CAD.setores,postos:CAD.postos,materiais:CAD.materiais,unidade:UNID,atualizado:new Date().toISOString(),por:USER}).catch(e=>toast('O cadastro não foi salvo na nuvem: '+(e.code==='permission-denied'?'sem permissão.':e.message)));return true}
+let LOGADO=false;
+const salvaLanc=()=>gravar(K.lanc,LANC), salvaHist=()=>gravar(K.hist,HIST);
+
+const setorDe=id=>CAD.setores.find(s=>s.id===id);
+const postoDe=id=>CAD.postos.find(p=>UP(p.id)===UP(id));
+const matDe=id=>CAD.materiais.find(m=>UP(m.id)===UP(id));
+const valida=o=>o.status!=='Cancelado'&&o.status!=='Estornado';
+const ativoL=o=>o.status!=='Estornado'; // estornado = como se não tivesse sido lançado
+const pecasDe=it=>it.reduce((a,i)=>a+(+i.qtd||0),0);
+function situacao(o){return o.status==='Estornado'?'<span class="pill blue">Estornado</span>':o.status==='Cancelado'?'<span class="pill err">Cancelado</span>':o.editado?'<span class="pill warn">Lançado · corrigido</span>':'<span class="pill ok">Lançado</span>'}
+function historico(o,acao,motivo,antes,depois){HIST.push({chave:o.chave,romaneio:o.romaneio,quando:Date.now(),acao,usuario:USER,motivo:motivo||'',antes:antes||'',depois:depois||''});salvaHist()}
+const resumoItens=it=>it.filter(i=>i.qtd>0).map(i=>`${i.nome}: ${i.qtd}`).join(' | ');
+
+/* ================= QR (protocolo SJ2 do emissor) ================= */
+function qrSvg(text,mode){const q=qrcode(0,'M');q.addData(text,mode||'Byte');q.make();const n=q.getModuleCount(),m=4;let d='';
+ for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))d+=`M${c+m},${r+m}h1v1h-1z`;
+ return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n+2*m} ${n+2*m}" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${d}"/></svg>`}
+const hex=s=>[...new TextEncoder().encode(s)].map(b=>b.toString(16).padStart(2,'0')).join('').toUpperCase();
+const unhex=h=>{try{return new TextDecoder('utf-8',{fatal:true}).decode(new Uint8Array((h.match(/../g)||[]).map(x=>parseInt(x,16))))}catch(e){return null}};
+function chk(s){let h=7;for(const c of s)h=(h*31+c.charCodeAt(0))%1296;return h.toString(36).toUpperCase().padStart(2,'0')}
+function codigo(o){const body=['SJ2',o.romaneio,UP(o.postoId),Math.floor(o.ts/1000).toString(36).toUpperCase(),hex(o.responsavel),o.itens.filter(i=>i.qtd>0).map(i=>UP(i.id)+'-'+i.qtd).join('-'),hex(o.obs||'')].join('.');return body+'.'+chk(body)}
+function lerCodigo(raw){
+ const t=UP(raw).trim().replace(/\s+/g,'').replace(/[;,]/g,'.');const p=t.split('.');
+ if(p[0]!=='SJ2'||p.length!==8)return {erro:'Este código não é de um romaneio de material sujo.'};
+ if(chk(p.slice(0,7).join('.'))!==p[7])return {erro:'Leitura incompleta ou com erro. Bipe de novo, com a folha bem plana.'};
+ const it=p[5]?p[5].split('-'):[];if(it.length%2||!it.length)return {erro:'A lista de materiais da folha está inválida.'};
+ const itens=[];for(let i=0;i<it.length;i+=2){const q=parseInt(it[i+1],10);if(!(q>0))return {erro:'Quantidade inválida na folha.'};itens.push({id:it[i],qtd:q,enviada:q})}
+ const resp=unhex(p[4]),obs=unhex(p[6]);if(resp===null||obs===null)return {erro:'Texto da folha ilegível. Bipe de novo.'};
+ return {romaneio:p[1],chave:p[1]+'.'+p[3],postoId:p[2],ts:parseInt(p[3],36)*1000,responsavel:resp,obs,itens,qr:t}}
+
+/* ================= avisa o posto (grava o resultado na emissão) ================= */
+function informarPosto(o,acao,motivo){
+ if(!NUVEM.ativo||!LOGADO)return;
+ const status=o.status==='Estornado'?'estornada':o.status==='Cancelado'?'cancelada':o.editado?'corrigida':'recebida';
+ const dados={cme:{status,acao,motivo:motivo||'',em:Date.now(),por:USER,posto:o.posto,setor:o.setor,pecas:o.pecas,itens:o.itens.map(i=>({id:i.id,nome:i.nome,enviada:i.enviada||0,qtd:i.qtd}))}};
+ const enviados=o.itens.filter(i=>i.enviada>0);
+ const completo={chave:o.chave,romaneio:o.romaneio,postoId:o.postoId,posto:o.posto,setor:o.setor,responsavel:o.responsavel,ts:o.ts,em:o.ts,obs:o.obs||'',
+  itens:(enviados.length?enviados:o.itens).map(i=>({id:i.id,nome:i.nome,qtd:i.enviada||i.qtd})),pecas:(enviados.length?enviados:o.itens).reduce((a,i)=>a+(i.enviada||i.qtd),0),qr:o.qrOriginal||codigo(o),origem:'leitura na CME'};
+ NUVEM.informarEmissao(o.chave,dados,completo).catch(e=>toast('Lançado aqui, mas não foi possível avisar o posto: '+(e.code==='permission-denied'?'sem permissão.':e.message)));
+}
+
+/* ================= operações ================= */
+function montarItens(lista,anteriores){
+ const ant={};(anteriores||[]).forEach(i=>ant[UP(i.id)]=i);
+ return lista.map(i=>{const m=matDe(i.id),a=ant[UP(i.id)];
+  return {id:m?m.id:String(i.id),nome:m?m.nome:(a?a.nome:`Material ${i.id} (não cadastrado)`),enviada:i.enviada!==undefined?+i.enviada:(a?a.enviada:0),qtd:+i.qtd||0}}).filter(i=>i.qtd>0||i.enviada>0)}
+function lancar(r){
+ const ja=LANC.find(o=>o.chave===r.chave&&ativoL(o));if(ja)return {erro:'duplicado',o:ja};
+ const estornado=LANC.find(o=>o.chave===r.chave);if(estornado)LANC=LANC.filter(o=>o!==estornado);
+ const p=postoDe(r.postoId);const itens=montarItens(r.itens);
+ const o={romaneio:r.romaneio,chave:r.chave,postoId:p?p.id:r.postoId,posto:p?p.nome:`Posto ${r.postoId} (não cadastrado)`,setor:p?(setorDe(p.setorId)?.nome||''):'',
+  responsavel:r.responsavel,ts:r.ts,obs:r.obs||'',pecas:pecasDe(itens),status:'Lançado',editado:itens.some(i=>i.qtd!==i.enviada),lancadoEm:Date.now(),lancadoPor:USER,qrOriginal:r.qr||'',itens};
+ LANC.push(o);if(!salvaLanc()){LANC.pop();return {erro:'Não foi possível salvar neste computador.'}}
+ historico(o,(estornado?'Relançado após estorno':'Lançado')+(o.editado?' com ajuste na conferência':''),'',o.editado?itens.map(i=>`${i.nome}: ${i.enviada}`).join(' | '):'',resumoItens(itens));
+ informarPosto(o,o.editado?'Recebida com ajuste na conferência':'Recebida no expurgo','');
+ return {o}}
+function editar(chave,{postoId,obs,itens},motivo){
+ const o=LANC.find(x=>x.chave===chave);if(!o)throw new Error('Romaneio não encontrado.');
+ const antes={posto:o.posto,obs:o.obs,itens:resumoItens(o.itens)};
+ if(postoId&&UP(postoId)!==UP(o.postoId)){const p=postoDe(postoId);o.postoId=p.id;o.posto=p.nome;o.setor=setorDe(p.setorId)?.nome||''}
+ o.obs=obs;
+ const pedido=itens.map(i=>({id:i.id,qtd:+i.qtd||0}));o.itens.forEach(i=>{if(!pedido.some(x=>UP(x.id)===UP(i.id)))pedido.push({id:i.id,qtd:0})});
+ o.itens=montarItens(pedido,o.itens);o.pecas=pecasDe(o.itens);o.editado=true;o.alteradoEm=Date.now();
+ salvaLanc();
+ historico(o,'Corrigido',motivo,[antes.posto!==o.posto?'Posto: '+antes.posto:'',antes.itens,antes.obs!==o.obs?'Obs: '+antes.obs:''].filter(String).join(' | '),
+  [antes.posto!==o.posto?'Posto: '+o.posto:'',resumoItens(o.itens),antes.obs!==o.obs?'Obs: '+o.obs:''].filter(String).join(' | '));
+ informarPosto(o,'Corrigida pela CME',motivo);
+ return o}
+function estornar(chave,motivo){const o=LANC.find(x=>x.chave===chave&&ativoL(x));o.status='Estornado';o.estornadoEm=Date.now();o.estornadoPor=USER;salvaLanc();historico(o,'Estornado',motivo,resumoItens(o.itens),'Folha voltou para aguardando');informarPosto(o,'Lançamento estornado pela CME',motivo);return o}
+function cancelar(chave,motivo){const o=LANC.find(x=>x.chave===chave&&ativoL(x));o.status='Cancelado';o.alteradoEm=Date.now();salvaLanc();historico(o,'Cancelado',motivo,resumoItens(o.itens),'');informarPosto(o,'Lançamento cancelado pela CME',motivo);return o}
+
+/* ================= cadastro publicado para o emissor ================= */
+function cadastroEmissor(){
+ return {unidade:UNID,
+  setores:CAD.setores.filter(s=>s.ativo).map(s=>({id:s.id,nome:s.nome,postos:CAD.postos.filter(p=>p.ativo&&p.setorId===s.id).map(p=>({id:p.id,nome:p.nome}))})).filter(s=>s.postos.length),
+  itens:CAD.materiais.filter(m=>m.ativo).map(m=>({id:m.id,nome:m.nome,grupo:m.grupo||''}))}}
+const assinatura=c=>JSON.stringify({u:c.unidade,s:c.setores,i:c.itens});
+let PUB={estado:'?',site:null};
+async function verificaPublicado(){
+ try{const r=await fetch('cadastro.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;const j=await r.json();PUB.site=j;PUB.estado=assinatura(j)===assinatura(cadastroEmissor())?'ok':'dif'}
+ catch(e){PUB.site=null;PUB.estado='sem'}
+ chipPub();return PUB}
+function chipPub(){const c=$('#st-pub');c.hidden=false;
+ c.innerHTML={ok:'<i class="dot ok"></i>Emissor com o cadastro atual',dif:'<i class="dot w"></i>Cadastro não publicado',sem:'<i class="dot no"></i>Emissor sem cadastro.json','?':'<i class="dot"></i>Verificando emissor…'}[PUB.estado];
+ c.style.cursor='pointer';c.onclick=()=>abrir('cad')}
+
+/* ================= entrada ================= */
+function gateNuvem(msg){
+ $('#tabs').hidden=true;
+ $('#main').innerHTML=`<div class="gate card"><h2>Entrar na Central da CME</h2><p class="desc">Use o e-mail e a senha da CME cadastrados no Firebase.</p>
+ ${msg?`<div class="box err" style="margin-top:12px;padding:10px 12px">${esc(msg)}</div>`:''}
+ <form id="gf" style="margin-top:14px;display:grid;gap:12px">
+  <div><label for="g-mail">E-mail da CME</label><input id="g-mail" type="email" required autocomplete="username"></div>
+  <div><label for="g-senha">Senha</label><input id="g-senha" type="password" required autocomplete="current-password"></div>
+  <div><label for="g-user">Seu nome <small>(fica registrado nos lançamentos e correções)</small></label><input id="g-user" required maxlength="40" value="${esc(USER)}" autocomplete="name"></div>
+  <button type="submit">Entrar</button></form></div>`;
+ $('#g-mail').focus();
+ $('#gf').onsubmit=async e=>{e.preventDefault();const b=$('#gf button');b.disabled=true;b.textContent='Entrando…';
+  const v=$('#g-user').value.trim();if(v.length<2){b.disabled=false;b.textContent='Entrar';return toast('Informe seu nome.')}
+  try{await NUVEM.entrar($('#g-mail').value.trim(),$('#g-senha').value);USER=v;gravar(K.user,v);iniciar()}
+  catch(err){gateNuvem(/password|credential|user-not-found|invalid/i.test(err.code||'')?'E-mail ou senha incorretos.':/network/i.test(err.code||'')?'Sem internet. Conecte e tente de novo.':(err.message||'Não foi possível entrar.'))}};
+}
+function gate(){
+ $('#tabs').hidden=true;
+ $('#main').innerHTML=`<div class="gate card"><h2>Quem está usando a Central?</h2><p class="desc">O nome fica registrado nos lançamentos, correções e 2ª vias feitas neste computador.</p>
+ <form id="gf" style="margin-top:14px;display:grid;gap:12px"><div><label for="g-user">Seu nome</label><input id="g-user" required maxlength="40" value="${esc(USER)}" autocomplete="name"></div><button type="submit">Entrar</button></form></div>`;
+ $('#g-user').focus();
+ $('#gf').onsubmit=e=>{e.preventDefault();const v=$('#g-user').value.trim();if(v.length<2)return;USER=v;gravar(K.user,v);iniciar()};
+}
+
+/* ================= abas ================= */
+let VIEW=ler('c2_view','lanc');
+const VIEWS={lanc:vLanc,emi:vEmi,rom:vRom,cad:vCad,sis:vSis};
+function abrir(v){if(!VIEWS[v]||(v==='emi'&&!NUVEM.ativo))v='lanc';VIEW=v;gravar('c2_view',v);$$('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));VIEWS[v]()}
+$$('#tabs button').forEach(b=>b.onclick=()=>abrir(b.dataset.v));
+
+async function iniciar(){
+ if(NUVEM.ativo){const u=await NUVEM.usuarioCME();if(!u)return gateNuvem();LOGADO=true;if(!USER){USER=u.email.split('@')[0];gravar(K.user,USER)}ligarNuvem()}
+ else $('#tabs [data-v=emi]').hidden=true;
+ $('#tabs').hidden=false;const u=$('#st-user');u.hidden=false;u.textContent=USER;u.title='Trocar em Sistema';
+ $('#un').textContent=UNID+' · material sujo';
+ // primeira vez neste computador: começa pelo cadastro já publicado no site
+ if(!CAD.setores.length&&!CAD.materiais.length){try{const r=await fetch('cadastro.json?t='+Date.now(),{cache:'no-store'});if(r.ok)importarCadastro(await r.json(),true)}catch(e){}}
+ abrir(VIEW);if(!NUVEM.ativo)verificaPublicado();
+}
+/* ---------- nuvem: cadastro e emissões em tempo real ---------- */
+let EMI=[],EMI_RANGE=null,unsubEmi=null,primeiraCarga=true;
+function chipNuv(online){const c=$('#st-nuv');c.hidden=false;c.innerHTML=`<i class="dot ${online?'ok':'w'}"></i>${online?'Nuvem conectada':'Sem internet'}`}
+function ligarNuvem(){
+ $('#st-pub').hidden=true;chipNuv(navigator.onLine);addEventListener('online',()=>chipNuv(true));addEventListener('offline',()=>chipNuv(false));
+ NUVEM.ouvirCadastro(d=>{
+  if(d){CAD={setores:d.setores||[],postos:d.postos||[],materiais:d.materiais||[]};if(d.unidade){UNID=d.unidade;$('#un').textContent=UNID+' · material sujo'}gravar(K.cad,CAD);gravar(K.unid,UNID);if(VIEW==='cad'&&!document.activeElement?.closest('form'))vCad()}
+  else if(CAD.setores.length||CAD.materiais.length)salvaCad(); // primeira vez: leva o cadastro deste computador para a nuvem
+ },e=>toast('Não foi possível ler o cadastro da nuvem: '+e.message));
+ const ano=new Date().getFullYear();ouvirEmissoes(new Date(ano,0,1).getTime(),new Date(ano+1,0,1).getTime()-1);
+}
+function ouvirEmissoes(de,ate){
+ if(EMI_RANGE&&de>=EMI_RANGE.de&&ate<=EMI_RANGE.ate)return;
+ if(unsubEmi)unsubEmi();EMI_RANGE={de,ate};primeiraCarga=true;
+ unsubEmi=NUVEM.ouvirEmissoes(de,ate,(lista,novas,meta)=>{
+  EMI=lista;chipNuv(!meta.fromCache);
+  if(!primeiraCarga&&!meta.hasPendingWrites){novas.forEach(n=>{if(n.em>Date.now()-6*36e5){NOVAS.add(n.chave);toast(`Nova emissão: ${n.posto} — ${n.responsavel} (${n.pecas} peças)`,1);beep(true)}})}
+  if(!meta.fromCache)primeiraCarga=false;
+  badgeEmi();
+  if(VIEW==='emi'&&!$('.modal'))desenhaEmi();
+ },e=>{chipNuv(false);toast('Não foi possível ler as emissões: '+(e.code==='permission-denied'?'sem permissão (confira as regras do Firestore).':e.message))});
+}
+const NOVAS=new Set();
+function badgeEmi(){const n=$('#emi-n');if(!n)return;const ag=EMI.filter(e=>e.em>=ini(iso(Date.now()))&&!recebida(e)).length;n.hidden=!ag;n.textContent=ag;n.title=ag+' emissões de hoje aguardando no expurgo'}
+function importarCadastro(j,silencioso){
+ if(!j||!Array.isArray(j.setores)||!Array.isArray(j.itens))throw new Error('Arquivo de cadastro inválido.');
+ CAD={setores:j.setores.map(s=>({id:String(s.id),nome:s.nome,ativo:true})),postos:j.setores.flatMap(s=>(s.postos||[]).map(p=>({id:String(p.id),nome:p.nome,setorId:String(s.id),ativo:true}))),materiais:j.itens.map(i=>({id:String(i.id),nome:i.nome,grupo:i.grupo||'',ativo:true}))};
+ if(j.unidade){UNID=j.unidade;gravar(K.unid,UNID)}salvaCad();if(!silencioso)toast('Cadastro importado.',1)}
+
+/* =====================================================================
+   LEITURA PELA CÂMERA (celular ou webcam)
+   ===================================================================== */
+let jsqrP=null;
+function carregaJsQR(){
+ if(window.jsQR)return Promise.resolve(true);if(jsqrP)return jsqrP;
+ jsqrP=new Promise(res=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js';s.onload=()=>res(!!window.jsQR);s.onerror=()=>{jsqrP=null;res(false)};document.head.append(s)});
+ return jsqrP}
+async function detectorQR(){
+ if('BarcodeDetector' in window){try{const f=await BarcodeDetector.getSupportedFormats();if(f.includes('qr_code')){const bd=new BarcodeDetector({formats:['qr_code']});return async v=>{const r=await bd.detect(v);return r[0]&&r[0].rawValue}}}catch(e){}}
+ if(!(await carregaJsQR()))return null;
+ const cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
+ return async v=>{const w=v.videoWidth,h=v.videoHeight;if(!w)return null;const k=Math.min(1,900/Math.max(w,h));cv.width=Math.round(w*k);cv.height=Math.round(h*k);
+  cx.drawImage(v,0,0,cv.width,cv.height);const r=jsQR(cx.getImageData(0,0,cv.width,cv.height).data,cv.width,cv.height,{inversionAttempts:'dontInvert'});return r&&r.data}}
+/* continuo=true: a câmera fica aberta e lê uma folha atrás da outra */
+async function abrirCamera({titulo='Ler QR code com a câmera',continuo=false,aoLer,resumo}){
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return toast('Este navegador não permite usar a câmera. Use o Chrome ou o Edge atualizados.');
+ if(!window.isSecureContext)return toast('A câmera só funciona com o site aberto em https.');
+ const m=document.createElement('div');m.className='modal';m.setAttribute('role','dialog');
+ m.innerHTML=`<div class="card" style="max-width:720px"><div class="head"><div><h2>${esc(titulo)}</h2><p class="desc">${continuo?'Mostre uma folha de cada vez para a câmera. Cada QR lido é lançado na hora.':'Mostre o QR code da folha para a câmera.'}</p></div>
+  <div class="fl" style="flex:0 0 auto"><select id="cam-dev" aria-label="Câmera" hidden style="max-width:220px"></select><button class="sec" id="cam-x" type="button">Fechar câmera</button></div></div>
+  <div style="position:relative;background:#000;border-radius:12px;overflow:hidden;aspect-ratio:4/3;max-height:62vh">
+   <video id="cam-v" playsinline muted style="width:100%;height:100%;object-fit:contain;display:block"></video>
+   <div aria-hidden="true" style="position:absolute;inset:18% 24%;border:3px solid #ffffffcc;border-radius:14px;box-shadow:0 0 0 999px #0005"></div></div>
+  <p id="cam-msg" style="margin:10px 0 0;font-weight:700">Abrindo a câmera…</p>
+  ${continuo?'<div id="cam-res" style="margin-top:10px"></div><p class="desc" id="cam-cnt" style="margin-top:6px"></p>':''}</div>`;
+ document.body.append(m);
+ const v=$('#cam-v',m),msg=$('#cam-msg',m),sel=$('#cam-dev',m);let stream=null,parar=false,ultimoTxt='',ultimoEm=0,lidas=0;
+ const fechar=()=>{parar=true;if(stream)stream.getTracks().forEach(t=>t.stop());m.remove();document.removeEventListener('keydown',ek);focoLeitura()};
+ const ek=e=>{if(e.key==='Escape')fechar()};document.addEventListener('keydown',ek);$('#cam-x',m).onclick=fechar;
+ async function ligar(id){
+  if(stream)stream.getTracks().forEach(t=>t.stop());
+  const c=id?{deviceId:{exact:id}}:{facingMode:{ideal:'environment'}};
+  stream=await navigator.mediaDevices.getUserMedia({video:{...c,width:{ideal:1280},height:{ideal:720}},audio:false});
+  if(parar){stream.getTracks().forEach(t=>t.stop());return}
+  v.srcObject=stream;await v.play().catch(()=>{});
+  const atual=stream.getVideoTracks()[0]?.getSettings().deviceId;if(atual)gravar('c2_cam',atual);
+  try{const devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');
+   if(devs.length>1){sel.hidden=false;sel.innerHTML=devs.map((d,i)=>`<option value="${esc(d.deviceId)}" ${d.deviceId===atual?'selected':''}>${esc(d.label||'Câmera '+(i+1))}</option>`).join('')}}catch(e){}
+ }
+ sel.onchange=()=>ligar(sel.value).catch(()=>toast('Não foi possível trocar de câmera.'));
+ try{await ligar(ler('c2_cam',''))}
+ catch(e){try{await ligar('')}catch(e2){msg.innerHTML=`<span style="color:var(--red)">${e2.name==='NotAllowedError'?'A câmera foi bloqueada. Clique no cadeado ao lado do endereço do site, permita a câmera e tente de novo.':e2.name==='NotFoundError'?'Nenhuma câmera encontrada neste aparelho.':'Não foi possível abrir a câmera ('+esc(e2.message)+').'}</span>`;return}}
+ if(parar)return;
+ msg.textContent='Carregando leitor…';
+ const detectar=await detectorQR();
+ if(!detectar){msg.innerHTML='<span style="color:var(--red)">O leitor de QR não carregou. Confira a internet ou use o leitor de código.</span>';return}
+ msg.textContent='Procurando QR code…';
+ const ciclo=async()=>{
+  if(parar)return;let txt=null;try{txt=await detectar(v)}catch(e){}
+  if(txt&&!parar&&!(txt===ultimoTxt&&Date.now()-ultimoEm<4000)){
+   ultimoTxt=txt;ultimoEm=Date.now();
+   if(!continuo){fechar();aoLer(txt);return}
+   lidas++;aoLer(txt);
+   const r=resumo?resumo():null;
+   if(r&&r.fechar){fechar();return}
+   if(r){$('#cam-res',m).innerHTML=`<div class="box ${r.tipo}" style="padding:10px 14px"><b>${esc(r.titulo)}</b>${r.texto?`<br>${esc(r.texto)}`:''}</div>`}
+   $('#cam-cnt',m).textContent=`${lidas} leitura${lidas>1?'s':''} nesta sessão da câmera`;
+   msg.textContent='Pronto para a próxima folha…';
+  }
+  setTimeout(ciclo,txt?600:150);
+ };
+ ciclo();
+}
+function resumoUltimo(){
+ if(!ultimo)return null;const x=ultimo;
+ if(x.tipo==='ok')return {tipo:'ok',titulo:`Lançado · folha ${x.o.romaneio}`,texto:`${x.o.posto} · ${x.o.pecas} peça${x.o.pecas===1?'':'s'}`};
+ if(x.tipo==='dup')return {tipo:'warn',titulo:`Folha ${x.o.romaneio} já tinha sido lançada`,texto:'Não foi contada de novo.'};
+ if(x.tipo==='err')return {tipo:'err',titulo:'Não foi possível lançar',texto:x.msg};
+ if(x.tipo==='conf')return {fechar:true};
+ return null}
+
+/* =====================================================================
+   1) LANÇAMENTO
+   ===================================================================== */
+let ultimo=null;
+function vLanc(){
+ const auto=ler('c2_auto',true);
+ $('#main').innerHTML=`${!CAD.materiais.length?`<div class="box warn" style="margin-bottom:16px"><b>Nenhum material cadastrado.</b> Comece pela aba Cadastro e publique para o emissor.</div>`:''}
+ <div class="cols"><div>
+  <section class="card"><div class="head"><div><h2>Bipar romaneio</h2><p class="desc">Clique no campo e passe o leitor no QR code da folha.</p></div>
+   <label class="chk"><input type="checkbox" id="auto" ${auto?'checked':''}> Lançar direto ao bipar</label></div>
+   <div class="scan"><input id="sc" autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="Aguardando leitura…" aria-label="Código lido do QR"><button class="sec" id="cam" type="button" style="flex:none;min-height:64px">Ler com a câmera</button></div>
+   <div class="res" id="res"></div></section>
+ </div><div id="lat"></div></div>`;
+ $('#cam').onclick=()=>abrirCamera({continuo:true,aoLer:bipou,resumo:resumoUltimo});
+ $('#auto').onchange=e=>{gravar('c2_auto',e.target.checked);$('#sc').focus()};
+ const sc=$('#sc');sc.focus();
+ sc.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const v=sc.value;sc.value='';if(v.trim())bipou(v)}};
+ if(ultimo)mostrar(ultimo);lateral();
+}
+function focoLeitura(){const s=$('#sc');if(s&&!$('.modal'))s.focus()}
+function bipou(raw){
+ const r=lerCodigo(raw);
+ if(r.erro){beep(false);return mostrar({tipo:'err',msg:r.erro})}
+ const ja=LANC.find(o=>o.chave===r.chave&&ativoL(o));
+ if(ja){beep(false);return mostrar({tipo:'dup',o:ja})}
+ const faltando=!postoDe(r.postoId)||r.itens.some(i=>!matDe(i.id));
+ if($('#auto').checked&&!faltando)return confirmar(r);
+ beep(true);mostrar({tipo:'conf',r,faltando});
+}
+function confirmar(r){
+ const x=lancar(r);
+ if(x.erro==='duplicado'){beep(false);mostrar({tipo:'dup',o:x.o})}
+ else if(x.erro){beep(false);mostrar({tipo:'err',msg:x.erro})}
+ else{beep(true);mostrar({tipo:'ok',o:x.o})}
+ lateral();focoLeitura();if(NUVEM.ativo)badgeEmi();
+}
+function cabRomaneio(o){const p=postoDe(o.postoId);
+ return `<div class="meta"><div><span>Nº da folha</span><b>${esc(o.romaneio)}</b></div><div><span>Posto</span>${esc(o.posto||p?.nome||o.postoId)}</div><div><span>Setor</span>${esc(o.setor||setorDe(p?.setorId)?.nome||'—')}</div>
+ <div><span>Responsável</span>${esc(o.responsavel)}</div><div><span>Entrega</span>${fDT(o.ts)}</div>${o.lancadoEm?`<div><span>Lançado</span>${fDT(o.lancadoEm)} · ${esc(o.lancadoPor)}</div>`:''}</div>
+ ${o.obs?`<p style="margin:0 0 10px"><b>Observação da folha:</b> ${esc(o.obs)}</p>`:''}`}
+function tabelaItens(o){
+ return `<div class="scroll"><table><thead><tr><th>Material</th><th class="n">Na folha</th><th class="n">Lançado</th></tr></thead><tbody>
+ ${o.itens.map(i=>`<tr class="${i.qtd?'':'off'}"><td>${esc(i.nome)}</td><td class="n">${i.enviada||'—'}</td><td class="n ${i.qtd!==i.enviada?'diff':''}">${i.qtd}</td></tr>`).join('')}
+ <tr class="tot"><td>Total de peças</td><td class="n">${o.itens.reduce((a,i)=>a+(i.enviada||0),0)}</td><td class="n">${o.pecas}</td></tr></tbody></table></div>`}
+function mostrar(x){
+ ultimo=x;const res=$('#res');if(!res)return;
+ if(x.tipo==='err'){res.innerHTML=`<div class="box err"><h3>Não foi possível lançar</h3><p style="margin:.4em 0 0">${esc(x.msg)}</p></div>`;return}
+ if(x.tipo==='dup'){const o=x.o;res.innerHTML=`<div class="box warn"><div class="head" style="margin:0"><h3>Folha ${esc(o.romaneio)} já foi lançada</h3><button class="sec" id="ab" type="button">Abrir romaneio</button></div>
+  <p style="margin:.4em 0 0">Lançada em ${fDT(o.lancadoEm)} por ${esc(o.lancadoPor||'—')}. Não foi contada de novo.</p></div>`;$('#ab').onclick=()=>abrirRomaneio(o.chave);return}
+ if(x.tipo==='ok'){const o=LANC.find(y=>y.chave===x.o.chave)||x.o;res.innerHTML=`<div class="box ok"><div class="head" style="margin:0"><h3>Lançado · ${esc(o.posto)} · ${o.pecas} peça${o.pecas===1?'':'s'}</h3><div class="fl" style="flex:0 0 auto"><button class="sec" id="ed" type="button">Corrigir</button><button class="sec" id="v2" type="button">2ª via</button></div></div>
+  ${cabRomaneio(o)}${tabelaItens(o)}</div>`;
+  $('#ed').onclick=()=>abrirRomaneio(o.chave,true);$('#v2').onclick=()=>segundaVia(o);return}
+ if(x.tipo==='conf')conferencia(x);
+}
+function conferencia(x){
+ const r=x.r,res=$('#res');const it=r.itens.map(i=>({...i}));
+ const ler=()=>$$('#res .qty').forEach(inp=>it[+inp.dataset.k].qtd=Math.max(0,parseInt(inp.value,10)||0));
+ const draw=()=>{
+  const p=postoDe(r.postoId);
+  res.innerHTML=`<div class="box ${x.faltando?'warn':''}"><div class="head" style="margin:0"><h3>Conferir folha ${esc(r.romaneio)}</h3><span class="pill blue">Ainda não lançada</span></div>
+  ${x.faltando?'<p style="margin:.5em 0 0"><b>Atenção:</b> a folha tem posto ou material que não está no cadastro. Confira antes de lançar.</p>':''}
+  ${cabRomaneio({...r,posto:p?.nome||('Posto '+r.postoId+' (não cadastrado)')})}
+  <div class="scroll"><table><thead><tr><th>Material</th><th class="n">Na folha</th><th class="n">Conferido</th></tr></thead><tbody>
+  ${it.map((i,k)=>{const m=matDe(i.id);return `<tr><td>${m?esc(m.nome):`<span class="pill err">Material ${esc(i.id)} não cadastrado</span>`}</td><td class="n">${i.enviada||'—'}</td><td class="n"><input class="qty" inputmode="numeric" data-k="${k}" value="${i.qtd}" aria-label="Quantidade conferida"></td></tr>`}).join('')}
+  <tr class="tot"><td>Total de peças</td><td class="n">${it.reduce((a,i)=>a+(i.enviada||0),0)}</td><td class="n" id="tq">${it.reduce((a,i)=>a+i.qtd,0)}</td></tr></tbody></table></div>
+  <div class="fl" style="margin-top:12px"><div class="w2"><label for="addm">Incluir material que veio e não está na folha</label><select id="addm"><option value="">Selecione…</option>${CAD.materiais.filter(m=>m.ativo&&!it.some(i=>UP(i.id)===UP(m.id))).map(m=>`<option value="${esc(m.id)}">${esc(m.nome)}</option>`).join('')}</select></div><div class="auto"><button class="sec" id="addb" type="button">Incluir</button></div></div>
+  <div class="fl" style="margin-top:12px;justify-content:flex-end"><div class="auto"><button class="sec" id="desc" type="button">Descartar leitura</button></div><div class="auto"><button class="ok" id="conf" type="button">Confirmar lançamento</button></div></div></div>`;
+  $$('#res .qty').forEach(inp=>inp.oninput=()=>{ler();$('#tq').textContent=it.reduce((a,i)=>a+i.qtd,0)});
+  $('#addb').onclick=()=>{ler();const id=$('#addm').value;if(!id)return;it.push({id,qtd:1,enviada:0});draw()};
+  $('#desc').onclick=()=>{ultimo=null;res.innerHTML='';focoLeitura()};
+  $('#conf').onclick=()=>{ler();if(!it.some(i=>i.qtd>0))return toast('Nenhum material com quantidade.');confirmar({...r,itens:it})};
+ };
+ draw();$('#conf').focus();
+}
+function lateral(){
+ const el=$('#lat');if(!el)return;
+ const h0=ini(iso(Date.now()));const hoje=LANC.filter(o=>o.lancadoEm>=h0&&valida(o)).sort((a,b)=>b.lancadoEm-a.lancadoEm);
+ const g={};hoje.forEach(o=>{const k=o.postoId;(g[k]=g[k]||{nome:o.posto,setor:o.setor,f:0,p:0});g[k].f++;g[k].p+=o.pecas});
+ const corr=hoje.filter(o=>o.editado).length;
+ el.innerHTML=`<div class="kpis" style="grid-template-columns:repeat(3,minmax(0,1fr))"><div class="kpi main"><b>${int(hoje.length)}</b><span>folhas lançadas hoje</span></div><div class="kpi"><b>${int(hoje.reduce((a,o)=>a+o.pecas,0))}</b><span>peças</span></div><div class="kpi"><b>${int(corr)}</b><span>com correção</span></div></div>
+ <section class="card"><h2 style="margin-bottom:8px">Hoje por posto</h2>${hoje.length?`<div class="scroll"><table><thead><tr><th>Posto</th><th class="n">Folhas</th><th class="n">Peças</th></tr></thead><tbody>
+ ${Object.values(g).sort((a,b)=>b.p-a.p).map(x=>`<tr><td>${esc(x.nome)} <span class="desc" style="display:inline">· ${esc(x.setor)}</span></td><td class="n">${x.f}</td><td class="n">${int(x.p)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="none">Nenhuma folha lançada hoje.</p>'}</section>
+ ${hoje.length?`<section class="card"><h2 style="margin-bottom:8px">Últimos lançamentos</h2><div class="scroll"><table><tbody>${hoje.slice(0,12).map(o=>`<tr class="clk" data-ch="${esc(o.chave)}"><td class="nw"><b>${esc(o.romaneio)}</b></td><td>${esc(o.posto)}</td><td class="nw">${new Date(o.lancadoEm).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</td><td class="n">${o.pecas} pç</td><td>${o.editado?'<span class="pill warn">corrigido</span>':''}</td></tr>`).join('')}</tbody></table></div></section>`:''}`;
+ $$('#lat [data-ch]').forEach(tr=>tr.onclick=()=>abrirRomaneio(tr.dataset.ch));
+}
+
+/* =====================================================================
+   ROMANEIO (ver, corrigir, cancelar, 2ª via)
+   ===================================================================== */
+function abrirRomaneio(chave,editarJa){
+ if(!LANC.find(x=>x.chave===chave))return toast('Romaneio não encontrado.');
+ const m=document.createElement('div');m.className='modal';m.setAttribute('role','dialog');document.body.append(m);
+ const fechar=()=>{m.remove();document.removeEventListener('keydown',ek);if(VIEW==='rom')desenhaRom();if(VIEW==='lanc'){lateral();if(ultimo&&ultimo.o&&ultimo.o.chave===chave)mostrar(ultimo);focoLeitura()}};
+ const ek=e=>{if(e.key==='Escape')fechar()};document.addEventListener('keydown',ek);
+ let modo=editarJa?'edit':'ver';
+ const draw=()=>{
+  const at=LANC.find(x=>x.chave===chave);if(at.status!=='Lançado'&&modo!=='ver')modo='ver';
+  m.innerHTML=`<div class="card"><div class="head"><div><h2>Romaneio ${esc(at.romaneio)}</h2><p class="desc">${situacao(at)}</p></div>
+  <div class="fl" style="flex:0 0 auto">${modo==='ver'?`<button class="sec" id="v2" type="button">2ª via</button>${at.status==='Lançado'?'<button class="sec" id="ed" type="button">Corrigir</button><button class="sec" id="es" type="button">Estornar</button><button class="del" id="cn" type="button">Cancelar lançamento</button>':''}`:''}<button class="sec" id="fc" type="button">Fechar</button></div></div>
+  <div id="mc"></div><h3 style="margin:18px 0 6px">Histórico</h3><ul class="hist">${HIST.filter(h=>h.chave===chave).slice().reverse().map(h=>`<li><b>${esc(h.acao)}</b> <span class="ad">· ${fDT(h.quando)} · ${esc(h.usuario||'—')}</span>${h.motivo?`<br>Motivo: ${esc(h.motivo)}`:''}${h.antes?`<br><span class="ad">Antes:</span> ${esc(h.antes)}`:''}${h.depois&&h.acao!=='Lançado'?`<br><span class="ad">Depois:</span> ${esc(h.depois)}`:''}</li>`).join('')||'<li class="ad">Sem registros.</li>'}</ul></div>`;
+  $('#fc',m).onclick=fechar;
+  if(modo==='ver'){$('#mc',m).innerHTML=cabRomaneio(at)+tabelaItens(at);$('#v2',m).onclick=()=>segundaVia(at);
+   if($('#ed',m)){$('#ed',m).onclick=()=>{modo='edit';draw()};$('#cn',m).onclick=()=>{modo='cancel';draw()};$('#es',m).onclick=()=>{modo='estorno';draw()}}
+   if(at.status==='Estornado')$('#mc',m).insertAdjacentHTML('afterbegin',`<div class="box" style="border-color:var(--blue);margin-bottom:12px;padding:10px 14px"><b>Lançamento estornado</b> em ${fDT(at.estornadoEm)} por ${esc(at.estornadoPor||'—')}. Não conta nas estatísticas. A folha voltou para "Aguardando" e pode ser bipada de novo.</div>`)}
+  if(modo==='estorno'){$('#mc',m).innerHTML=cabRomaneio(at)+tabelaItens(at)+`<div class="box" style="border-color:var(--blue);margin-top:12px"><h3>Estornar este lançamento?</h3><p style="margin:.4em 0 10px">O lançamento é desfeito: sai das estatísticas e a folha volta para <b>Aguardando</b>, podendo ser bipada de novo. O posto é avisado. Tudo fica no histórico.</p>
+   <div class="fl"><div class="w2"><label for="mot-e">Motivo do estorno <small>(obrigatório)</small></label><input id="mot-e" maxlength="140" placeholder="Ex.: folha bipada por engano antes da conferência"></div><div class="auto"><button class="sec" id="vt-e" type="button">Voltar</button></div><div class="auto"><button id="ok-e" type="button">Estornar lançamento</button></div></div></div>`;
+   $('#mot-e',m).focus();$('#vt-e',m).onclick=()=>{modo='ver';draw()};
+   $('#ok-e',m).onclick=()=>{const mot=$('#mot-e',m).value.trim();if(mot.length<4)return toast('Escreva o motivo do estorno.');estornar(chave,mot);toast('Lançamento estornado. A folha pode ser bipada de novo.',1);modo='ver';draw()}}
+  if(modo==='edit')formEdicao(at,m,()=>{modo='ver';draw()});
+  if(modo==='cancel'){$('#mc',m).innerHTML=cabRomaneio(at)+`<div class="box err"><h3>Cancelar este lançamento?</h3><p style="margin:.4em 0 10px">O romaneio deixa de contar nos totais. O registro continua guardado como cancelado.</p>
+   <div class="fl"><div class="w2"><label for="mot">Motivo <small>(obrigatório)</small></label><input id="mot" maxlength="140" placeholder="Ex.: folha lançada por engano"></div><div class="auto"><button class="sec" id="vt" type="button">Voltar</button></div><div class="auto"><button id="okc" type="button" style="background:var(--red)">Cancelar lançamento</button></div></div></div>`;
+   $('#mot',m).focus();$('#vt',m).onclick=()=>{modo='ver';draw()};
+   $('#okc',m).onclick=()=>{const mot=$('#mot',m).value.trim();if(mot.length<4)return toast('Escreva o motivo do cancelamento.');cancelar(chave,mot);toast('Lançamento cancelado.',1);modo='ver';draw()}}
+ };
+ draw();
+}
+function formEdicao(o,m,voltar){
+ const it=o.itens.map(i=>({id:i.id,nome:i.nome,qtd:i.qtd,enviada:i.enviada}));let posto=o.postoId,obs=o.obs,motivo='';
+ const mc=$('#mc',m);
+ const ler=()=>{$$('.qty',mc).forEach(inp=>it[+inp.dataset.k].qtd=Math.max(0,parseInt(inp.value,10)||0));const mm=$('#e-mot',m);if(mm)motivo=mm.value;const ob=$('#e-obs',m);if(ob)obs=ob.value;const ps=$('#e-posto',m);if(ps)posto=ps.value};
+ const draw=()=>{
+  mc.innerHTML=`<div class="box" style="border-color:var(--blue)"><h3 style="margin-bottom:10px">Corrigir romaneio</h3>
+  <div class="fl"><div class="w2"><label for="e-posto">Posto</label><select id="e-posto">${CAD.setores.map(s=>`<optgroup label="${esc(s.nome)}">${CAD.postos.filter(p=>p.setorId===s.id&&(p.ativo||UP(p.id)===UP(posto))).map(p=>`<option value="${esc(p.id)}" ${UP(p.id)===UP(posto)?'selected':''}>${esc(p.nome)} — ${esc(s.nome)}</option>`).join('')}</optgroup>`).join('')}</select></div>
+  <div class="w2"><label for="e-obs">Observação</label><input id="e-obs" maxlength="80" value="${esc(obs)}"></div></div>
+  <div class="scroll" style="margin-top:12px"><table><thead><tr><th>Material</th><th class="n">Na folha</th><th class="n">Quantidade correta</th><th></th></tr></thead><tbody>
+  ${it.map((i,k)=>`<tr class="${i.qtd?'':'off'}"><td>${esc(i.nome||matDe(i.id)?.nome||i.id)}</td><td class="n">${i.enviada||'—'}</td><td class="n"><input class="qty" inputmode="numeric" data-k="${k}" value="${i.qtd}" aria-label="Quantidade correta"></td><td class="n"><button class="lnk" type="button" data-z="${k}">Zerar</button></td></tr>`).join('')}</tbody></table></div>
+  <div class="fl" style="margin-top:12px"><div class="w2"><label for="e-add">Incluir material</label><select id="e-add"><option value="">Selecione…</option>${CAD.materiais.filter(x=>x.ativo&&!it.some(i=>UP(i.id)===UP(x.id))).map(x=>`<option value="${esc(x.id)}">${esc(x.nome)}</option>`).join('')}</select></div><div class="auto"><button class="sec" id="e-addb" type="button">Incluir</button></div></div>
+  <div class="fl" style="margin-top:14px"><div class="w2"><label for="e-mot">Motivo da correção <small>(obrigatório, fica no histórico)</small></label><input id="e-mot" maxlength="140" value="${esc(motivo)}" placeholder="Ex.: posto marcou 3 pinças, vieram 2"></div><div class="auto"><button class="sec" id="e-cx" type="button">Descartar</button></div><div class="auto"><button class="ok" id="e-ok" type="button">Salvar correção</button></div></div></div>`;
+  $$('.qty',mc).forEach(inp=>inp.oninput=()=>{ler();inp.closest('tr').classList.toggle('off',!it[+inp.dataset.k].qtd)});
+  $$('[data-z]',mc).forEach(b=>b.onclick=()=>{ler();it[+b.dataset.z].qtd=0;draw()});
+  $('#e-addb',m).onclick=()=>{ler();const id=$('#e-add',m).value;if(!id)return;const x=matDe(id);it.push({id:x.id,nome:x.nome,qtd:1,enviada:0});draw()};
+  $('#e-cx',m).onclick=voltar;
+  $('#e-ok',m).onclick=()=>{ler();if(motivo.trim().length<4){toast('Escreva o motivo da correção.');return $('#e-mot',m).focus()}
+   if(!it.some(i=>i.qtd>0))return toast('O romaneio precisa ter pelo menos um material. Para anular, use Cancelar lançamento.');
+   editar(o.chave,{postoId:posto,obs:obs.trim(),itens:it},motivo.trim());toast('Correção salva.',1);voltar()};
+ };
+ draw();
+}
+function folha(o,via){
+ const ativos=o.itens.filter(i=>i.qtd>0);const qr=!o.editado&&o.qrOriginal?o.qrOriginal:codigo(o);
+ return `<div class="sheet"><div class="sh-top"><div style="flex:1"><div class="via">${esc(via)}</div><h2>Romaneio de entrega de material sujo</h2><div>${esc(UNID)}</div>
+ <div class="sh-meta"><div><b>Nº da folha:</b> ${esc(o.romaneio)}</div><div><b>Data/hora:</b> ${fDT(o.ts)}</div><div><b>Setor:</b> ${esc(o.setor)}</div><div><b>Posto:</b> ${esc(o.posto)}</div><div><b>Responsável:</b> ${esc(o.responsavel)}</div><div><b>Total de peças:</b> ${o.pecas}</div></div></div>
+ <div class="sh-qr">${qrSvg(qr,'Alphanumeric')}Bipar na conferência</div></div>
+ <table><thead><tr><th>Material</th><th class="n">Quantidade</th></tr></thead><tbody>${ativos.map(i=>`<tr><td>${esc(i.nome)}</td><td class="n">${i.qtd}</td></tr>`).join('')}</tbody></table>
+ ${o.obs?`<div class="sh-obs"><b>Observação:</b> ${esc(o.obs)}</div>`:''}
+ <div class="sh-sign"><div>Assinatura do responsável</div><div>Recebido no expurgo por</div><div>Conferido pela CME</div></div>
+ <div class="sh-foot">${o.status==='Cancelado'?'LANÇAMENTO CANCELADO · ':o.status==='Estornado'?'LANÇAMENTO ESTORNADO · ':''}${o.editado?'Corrigida pela CME · ':''}2ª via emitida pela Central em ${fDT(Date.now())} por ${esc(USER)}</div></div>`}
+function segundaVia(o){imprimir(folha(o,o.editado?'2ª VIA — CORRIGIDA':'2ª VIA'));historico(o,'2ª via impressa')}
+
+/* =====================================================================
+   EMISSÕES (chegam sozinhas do emissor)
+   ===================================================================== */
+const MESES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const FE=ler('c2_fe',null)||{};
+const recebida=e=>{const l=LANC.find(o=>o.chave===e.chave);if(l)return ativoL(l)?l:null;
+ if(e.cme&&e.cme.status!=='estornada')return {chave:e.chave,local:false,status:e.cme.status==='cancelada'?'Cancelado':'Lançado',editado:e.cme.status==='corrigida',lancadoEm:e.cme.em,lancadoPor:e.cme.por};return null};
+const cap=t=>t[0].toUpperCase()+t.slice(1);
+function vEmi(){
+ const hoje=new Date();if(FE.ano==null)FE.ano=hoje.getFullYear();if(FE.mes==null)FE.mes=hoje.getMonth();FE.posto=FE.posto||'';FE.sit=FE.sit||'';FE.q='';
+ const anos=[];for(let a=hoje.getFullYear();a>=hoje.getFullYear()-4;a--)anos.push(a);
+ $('#main').innerHTML=`<section class="card"><div class="fl">
+  <div><label for="e-ano">Ano</label><select id="e-ano">${anos.map(a=>`<option ${a===+FE.ano?'selected':''}>${a}</option>`).join('')}</select></div>
+  <div><label for="e-mes">Mês</label><select id="e-mes"><option value="-1">Todos os meses</option>${MESES.map((m,i)=>`<option value="${i}" ${i===+FE.mes?'selected':''}>${cap(m)}</option>`).join('')}</select></div>
+  <div><label for="e-pos">Posto</label><select id="e-pos"><option value="">Todos</option>${CAD.setores.map(s=>`<optgroup label="${esc(s.nome)}">${CAD.postos.filter(p=>p.setorId===s.id).map(p=>`<option value="${esc(p.id)}" ${p.id===FE.posto?'selected':''}>${esc(p.nome)}</option>`).join('')}</optgroup>`).join('')}</select></div>
+  <div><label for="e-sit">Situação</label><select id="e-sit"><option value="">Todas</option><option value="ag">Aguardando no expurgo</option><option value="rc">Recebidas (lançadas)</option></select></div>
+  <div class="w2"><label for="e-q">Buscar</label><input id="e-q" type="search" placeholder="Nº da folha, responsável, posto ou material"></div>
+  <div class="auto"><button class="sec" id="e-hoje" type="button">Este mês</button></div></div></section>
+ <div id="e-out"></div>`;
+ $('#e-sit').value=FE.sit;
+ const ch=()=>{FE.ano=+$('#e-ano').value;FE.mes=+$('#e-mes').value;FE.posto=$('#e-pos').value;FE.sit=$('#e-sit').value;gravar('c2_fe',{...FE,q:''});
+  const a=+FE.ano;ouvirEmissoes(Math.min(new Date(a,0,1).getTime(),EMI_RANGE?EMI_RANGE.de:Infinity),Math.max(new Date(a+1,0,1).getTime()-1,EMI_RANGE?EMI_RANGE.ate:0));desenhaEmi()};
+ ['#e-ano','#e-mes','#e-pos','#e-sit'].forEach(x=>$(x).onchange=ch);$('#e-q').oninput=e=>{FE.q=e.target.value;desenhaEmi()};
+ $('#e-hoje').onclick=()=>{const d=new Date();$('#e-ano').value=d.getFullYear();$('#e-mes').value=d.getMonth();ch()};
+ desenhaEmi();
+}
+function emiFiltradas(){
+ const a=+FE.ano,m=+FE.mes,de=m<0?new Date(a,0,1):new Date(a,m,1),ate=m<0?new Date(a+1,0,1):new Date(a,m+1,1);const q=(FE.q||'').trim().toLowerCase();
+ return EMI.filter(e=>e.em>=de.getTime()&&e.em<ate.getTime()&&(!FE.posto||UP(e.postoId)===UP(FE.posto))
+  &&(!FE.sit||(FE.sit==='rc'?!!recebida(e):!recebida(e)))
+  &&(!q||[e.romaneio,e.responsavel,e.posto,e.setor,...(e.itens||[]).map(i=>i.nome)].join(' ').toLowerCase().includes(q))).sort((x,y)=>y.em-x.em)}
+function chipsItens(e){return (e.itens||[]).map(i=>`<span class="pill" style="margin:1px 3px 1px 0">${esc(i.nome)} ×${i.qtd}</span>`).join('')}
+function situacaoEmi(e){const r=recebida(e);return r?(r.status==='Cancelado'?'<span class="pill err">Cancelada</span>':r.editado?'<span class="pill warn">Recebida · corrigida</span>':'<span class="pill ok">Recebida</span>'):(e.cme&&e.cme.status==='estornada'?'<span class="pill blue">Aguardando · estornada</span>':'<span class="pill blue">Aguardando</span>')}
+function desenhaEmi(){
+ badgeEmi();const el=$('#e-out');if(!el)return;const l=emiFiltradas();
+ const ag=l.filter(e=>!recebida(e)),pc=l.reduce((a,e)=>a+(e.pecas||0),0);
+ const mat={},pos={};
+ l.forEach(e=>{(e.itens||[]).forEach(i=>{const k=UP(i.id);(mat[k]=mat[k]||{nome:i.nome,q:0}).q+=i.qtd});const p=pos[e.postoId]=pos[e.postoId]||{nome:e.posto,setor:e.setor,f:0,p:0};p.f++;p.p+=e.pecas||0});
+ const grupos={};l.forEach(e=>{const d=new Date(e.em);const km=d.getFullYear()*100+d.getMonth(),kd=iso(d);(grupos[km]=grupos[km]||{});(grupos[km][kd]=grupos[km][kd]||[]).push(e)});
+ const periodo=+FE.mes<0?`${FE.ano}`:`${MESES[+FE.mes]} de ${FE.ano}`;
+ const dia=(kd,de)=>{const dt=new Date(kd+'T12:00:00');const agd=de.filter(e=>!recebida(e)).length;
+  return `<div style="margin:14px 0 4px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;border-bottom:2px solid var(--line);padding-bottom:4px"><h3>${cap(dt.toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'2-digit'}))}${kd===iso(Date.now())?' <span class="pill blue">hoje</span>':''}</h3><span class="desc">${de.length} folha${de.length>1?'s':''} · ${int(de.reduce((a,e)=>a+(e.pecas||0),0))} peças${agd?` · <b style="color:light-dark(#7a5d00,#f5d34a)">${agd} aguardando</b>`:''}</span></div>
+  <div class="scroll"><table><tbody>${de.map(e=>`<tr class="clk" data-emi="${esc(e.chave)}" style="${NOVAS.has(e.chave)?'background:var(--okbg)':''}"><td class="nw" style="width:1%">${new Date(e.em).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</td><td class="nw" style="width:1%"><b>${esc(e.romaneio)}</b></td><td style="min-width:150px"><b>${esc(e.posto)}</b><br><span class="desc" style="display:inline">${esc(e.setor)} · ${esc(e.responsavel)}</span></td><td>${chipsItens(e)}${e.obs?`<br><span class="desc" style="display:inline">Obs.: ${esc(e.obs)}</span>`:''}</td><td class="n" style="width:1%">${e.pecas} pç</td><td style="width:1%">${situacaoEmi(e)}</td></tr>`).join('')}</tbody></table></div>`};
+ el.innerHTML=`<div class="kpis"><div class="kpi main"><b>${int(l.length)}</b><span>folhas emitidas · ${esc(periodo)}</span></div><div class="kpi"><b>${int(pc)}</b><span>peças enviadas</span></div><div class="kpi"><b>${int(l.length-ag.length)}</b><span>recebidas no expurgo</span></div><div class="kpi" style="${ag.length?'border-color:var(--yellow);border-width:2px':''}"><b>${int(ag.length)}</b><span>aguardando no expurgo</span></div></div>
+ <div class="cols"><div>${l.length?Object.keys(grupos).sort((a,b)=>b-a).map(km=>{const dias=grupos[km];const tm=Object.values(dias).flat();const y=Math.floor(km/100),mm=km%100;
+  return `<section class="card"><div class="head" style="margin-bottom:0"><h2>${cap(MESES[mm])} de ${y}</h2><span class="desc">${tm.length} folhas · ${int(tm.reduce((a,e)=>a+(e.pecas||0),0))} peças</span></div>${Object.keys(dias).sort().reverse().map(kd=>dia(kd,dias[kd])).join('')}</section>`}).join('')
+ :`<section class="card"><p class="none">Nenhuma emissão neste período${FE.posto||FE.sit||FE.q?' com estes filtros':''}.<br>As folhas aparecem aqui assim que o posto imprime o romaneio.</p></section>`}</div>
+ <div>${l.length?`<section class="card"><h2 style="margin-bottom:8px">Materiais entregues · ${esc(periodo)}</h2><div class="scroll"><table><thead><tr><th>Material</th><th class="n">Peças</th></tr></thead><tbody>${Object.values(mat).sort((a,b)=>b.q-a.q).map(x=>`<tr><td>${esc(x.nome)}</td><td class="n">${int(x.q)}</td></tr>`).join('')}</tbody></table></div></section>
+ <section class="card"><h2 style="margin-bottom:8px">Por posto</h2><div class="scroll"><table><thead><tr><th>Posto</th><th class="n">Folhas</th><th class="n">Peças</th></tr></thead><tbody>${Object.values(pos).sort((a,b)=>b.p-a.p).map(x=>`<tr><td>${esc(x.nome)} <span class="desc" style="display:inline">· ${esc(x.setor)}</span></td><td class="n">${x.f}</td><td class="n">${int(x.p)}</td></tr>`).join('')}</tbody></table></div></section>`:''}</div></div>`;
+ $$('tr[data-emi]',el).forEach(tr=>tr.onclick=()=>abrirEmissao(tr.dataset.emi));
+}
+function abrirEmissao(chave){
+ const e=EMI.find(x=>x.chave===chave);if(!e)return;NOVAS.delete(chave);
+ const m=document.createElement('div');m.className='modal';m.setAttribute('role','dialog');document.body.append(m);
+ const fechar=()=>{m.remove();document.removeEventListener('keydown',ek);desenhaEmi()};const ek=ev=>{if(ev.key==='Escape')fechar()};document.addEventListener('keydown',ek);
+ const draw=()=>{const r=recebida(e);
+  m.innerHTML=`<div class="card"><div class="head"><div><h2>Emissão ${esc(e.romaneio)}</h2><p class="desc">${r?(r.status==='Cancelado'?'<span class="pill err">Lançamento cancelado</span>':'<span class="pill ok">Recebida no expurgo</span> · lançada em '+fDT(r.lancadoEm)+' por '+esc(r.lancadoPor)):'<span class="pill warn">Aguardando no expurgo</span>'}</p></div>
+  <div class="fl" style="flex:0 0 auto"><button class="sec" id="ep" type="button">Imprimir 2ª via</button>${r?(r.local!==false?'<button class="sec" id="eo" type="button">Abrir lançamento</button>':''):'<button class="ok" id="el" type="button">Lançar sem bipar</button>'}<button class="sec" id="ef" type="button">Fechar</button></div></div>
+  <div class="meta"><div><span>Nº da folha</span><b>${esc(e.romaneio)}</b></div><div><span>Posto</span>${esc(e.posto)}</div><div><span>Setor</span>${esc(e.setor)}</div><div><span>Responsável</span>${esc(e.responsavel)}</div><div><span>Entrega informada</span>${fDT(e.ts)}</div><div><span>Emitida em</span>${fDT(e.em)}</div></div>
+  ${e.obs?`<p style="margin:0 0 10px"><b>Observação:</b> ${esc(e.obs)}</p>`:''}
+  <div class="scroll"><table><thead><tr><th>Material</th><th class="n">Quantidade</th></tr></thead><tbody>${(e.itens||[]).map(i=>`<tr><td>${esc(i.nome)}</td><td class="n">${i.qtd}</td></tr>`).join('')}<tr class="tot"><td>Total de peças</td><td class="n">${e.pecas}</td></tr></tbody></table></div>
+  ${e.cme&&e.cme.status!=='recebida'?`<div class="box ${e.cme.status==='cancelada'?'err':e.cme.status==='estornada'?'':'warn'}" style="margin-top:12px;padding:10px 14px"><b>${esc(e.cme.acao)}</b> · ${fDT(e.cme.em)} · ${esc(e.cme.por)}${e.cme.motivo?`<br>Motivo: ${esc(e.cme.motivo)}`:''}${e.cme.status!=='estornada'?`<br>Conferido: ${e.cme.itens.map(i=>`${esc(i.nome)} ${i.enviada}→${i.qtd}`).join(' · ')}`:''}</div>`:''}
+  ${r?'':'<p class="desc" style="margin-top:10px">Use "Lançar sem bipar" só se a folha chegou e o QR não pode ser lido. O normal é bipar na aba Lançamento.</p>'}</div>`;
+  $('#ef',m).onclick=fechar;
+  $('#ep',m).onclick=()=>imprimir(folha({romaneio:e.romaneio,postoId:e.postoId,posto:e.posto,setor:e.setor,responsavel:e.responsavel,ts:e.ts,obs:e.obs,pecas:e.pecas,itens:(e.itens||[]).map(i=>({...i})),editado:false,qrOriginal:e.qr,status:''},'2ª VIA'));
+  if(r&&$('#eo',m))$('#eo',m).onclick=()=>{m.remove();document.removeEventListener('keydown',ek);abrirRomaneio(r.chave)};
+  else $('#el',m).onclick=()=>{const x=lerCodigo(e.qr||'');if(x.erro)return toast('O código desta emissão está inválido.');const res=lancar(x);if(res.erro&&res.erro!=='duplicado')return toast(res.erro);if(res.o)historico(res.o,'Lançado sem bipar (aba Emissões)');toast('Lançado.',1);badgeEmi();draw()};
+ };
+ draw();
+}
+
+/* =====================================================================
+   2) ROMANEIOS
+   ===================================================================== */
+const FR=ler('c2_fr',null)||{};
+function vRom(){
+ FR.de=FR.de||iso(Date.now()-29*864e5);FR.ate=FR.ate||iso(Date.now());FR.setor=FR.setor||'';FR.posto=FR.posto||'';FR.sit=FR.sit||'';FR.q='';
+ $('#main').innerHTML=`<section class="card"><div class="fl">
+  <div><label for="r-de">Entrega de</label><input type="date" id="r-de" value="${FR.de}"></div><div><label for="r-ate">até</label><input type="date" id="r-ate" value="${FR.ate}"></div>
+  <div><label for="r-set">Setor</label><select id="r-set"><option value="">Todos</option>${CAD.setores.map(s=>`<option value="${esc(s.id)}" ${s.id===FR.setor?'selected':''}>${esc(s.nome)}</option>`).join('')}</select></div>
+  <div><label for="r-pos">Posto</label><select id="r-pos"></select></div>
+  <div><label for="r-sit">Situação</label><select id="r-sit"><option value="">Todas</option><option value="ok">Lançados sem correção</option><option value="ed">Corrigidos</option><option value="cn">Cancelados</option><option value="es">Estornados</option></select></div>
+  <div class="w2"><label for="r-q">Buscar</label><input id="r-q" type="search" placeholder="Nº da folha, responsável ou posto"></div>
+  <div class="auto"><button class="sec" id="r-csv" type="button">Exportar CSV</button></div></div></section>
+ <section class="card"><div id="r-tab"></div></section>`;
+ const fillP=()=>{$('#r-pos').innerHTML='<option value="">Todos</option>'+CAD.postos.filter(p=>!FR.setor||p.setorId===FR.setor).map(p=>`<option value="${esc(p.id)}" ${p.id===FR.posto?'selected':''}>${esc(p.nome)}</option>`).join('')};fillP();$('#r-sit').value=FR.sit;
+ const ch=()=>{FR.de=$('#r-de').value;FR.ate=$('#r-ate').value;if(FR.setor!==$('#r-set').value){FR.setor=$('#r-set').value;FR.posto='';fillP()}else FR.posto=$('#r-pos').value;FR.sit=$('#r-sit').value;gravar('c2_fr',FR);desenhaRom()};
+ ['#r-de','#r-ate','#r-set','#r-pos','#r-sit'].forEach(s=>$(s).onchange=ch);$('#r-q').oninput=e=>{FR.q=e.target.value;desenhaRom()};
+ $('#r-csv').onclick=()=>{const L=[['Romaneio','Data entrega','Setor','Posto','Responsável','Material','Qtd na folha','Qtd lançada','Situação','Corrigido','Lançado em','Lançado por','Observação']];
+  filtrados().forEach(o=>o.itens.forEach(i=>L.push([o.romaneio,fDT(o.ts),o.setor,o.posto,o.responsavel,i.nome,i.enviada,i.qtd,o.status,o.editado?'sim':'não',fDT(o.lancadoEm),o.lancadoPor,o.obs])));
+  baixar(`romaneios_${FR.de}_a_${FR.ate}.csv`,csv(L),'text/csv;charset=utf-8')};
+ desenhaRom();
+}
+function filtrados(){const a=ini(FR.de),z=fim(FR.ate),q=(FR.q||'').trim().toLowerCase();
+ return LANC.filter(o=>o.ts>=a&&o.ts<=z&&(!FR.setor||postoDe(o.postoId)?.setorId===FR.setor)&&(!FR.posto||UP(o.postoId)===UP(FR.posto))
+  &&(!FR.sit||(FR.sit==='cn'?o.status==='Cancelado':FR.sit==='es'?o.status==='Estornado':FR.sit==='ed'?o.editado&&valida(o):!o.editado&&valida(o)))
+  &&(!q||[o.romaneio,o.responsavel,o.posto,o.setor].join(' ').toLowerCase().includes(q))).sort((x,y)=>y.ts-x.ts)}
+function desenhaRom(){
+ const el=$('#r-tab');if(!el)return;const l=filtrados(),v=l.filter(valida);
+ el.innerHTML=`<div class="head"><h2>${int(l.length)} romaneio${l.length===1?'':'s'}</h2><span class="desc">${int(v.reduce((a,o)=>a+o.pecas,0))} peças (sem cancelados e estornados)</span></div>
+ ${l.length?`<div class="scroll"><table><thead><tr><th>Nº</th><th>Entrega</th><th>Posto</th><th>Responsável</th><th class="n">Peças</th><th>Situação</th><th>Lançado</th><th></th></tr></thead><tbody>
+ ${l.slice(0,500).map(o=>`<tr class="clk ${valida(o)?'':'off'}" data-ch="${esc(o.chave)}"><td class="nw"><b>${esc(o.romaneio)}</b></td><td class="nw">${fDT(o.ts)}</td><td>${esc(o.posto)} <span class="desc" style="display:inline">· ${esc(o.setor)}</span></td><td>${esc(o.responsavel)}</td><td class="n">${o.pecas}</td><td>${situacao(o)}</td><td class="nw" style="color:var(--mut)">${fDT(o.lancadoEm)}</td><td class="n"><button class="lnk" type="button" data-v2="${esc(o.chave)}">2ª via</button></td></tr>`).join('')}
+ </tbody></table></div>${l.length>500?'<p class="desc">Mostrando os 500 mais recentes. Use os filtros para refinar.</p>':''}`:'<p class="none">Nenhum romaneio neste filtro.</p>'}`;
+ $$('tr[data-ch]',el).forEach(tr=>tr.onclick=e=>{if(e.target.closest('[data-v2]'))return;abrirRomaneio(tr.dataset.ch)});
+ $$('[data-v2]',el).forEach(b=>b.onclick=()=>segundaVia(LANC.find(o=>o.chave===b.dataset.v2)));
+}
+
+/* =====================================================================
+   3) CADASTRO
+   ===================================================================== */
+let ed={};
+function novoId(lista,pref){let n=lista.length+1;const ids=new Set(lista.map(x=>UP(x.id)));while(ids.has(UP(pref+n)))n++;return pref+n}
+function alterouCad(){salvaCad();if(NUVEM.ativo)return;PUB.estado=PUB.site?(assinatura(PUB.site)===assinatura(cadastroEmissor())?'ok':'dif'):PUB.estado;chipPub()}
+function vCad(){
+ const grupos=[...new Set(CAD.materiais.map(m=>m.grupo).filter(Boolean))];
+ const vazio=!CAD.materiais.length&&!CAD.postos.length;
+ const pub={ok:['ok','O emissor já está com este cadastro.'],dif:['warn','Há alterações que o emissor ainda não recebeu. Publique para os postos verem.'],sem:['err','O site ainda não tem o arquivo cadastro.json. Publique para o emissor funcionar com este cadastro.'],'?':['','Verificando o cadastro do emissor…']}[PUB.estado];
+ $('#main').innerHTML=`${vazio?`<div class="box warn" style="margin-bottom:16px"><div class="head" style="margin:0"><span><b>Cadastro vazio.</b> Quer começar com um exemplo para testar? Depois é só ajustar os nomes.</span><button id="ex" type="button">Carregar exemplo</button></div></div>`:''}
+ ${NUVEM.ativo?`<div class="box ok" style="margin-bottom:16px;padding:10px 14px"><b>Cadastro salvo na nuvem.</b> Toda alteração aparece para os postos na próxima vez que abrirem o emissor.</div>`:`<section class="card" style="border-width:2px;border-color:var(--${pub[0]==='ok'?'green':pub[0]==='warn'?'yellow':pub[0]==='err'?'red':'line'})"><div class="head" style="margin:0"><div><h2>Publicar para o emissor</h2><p class="desc" style="font-size:14px;color:var(--ink)">${pub[1]}</p></div>
+  <div class="fl" style="flex:0 0 auto"><button class="sec" id="pv" type="button">Verificar de novo</button><button id="pb" type="button">Baixar cadastro.json</button></div></div>
+  <details style="margin-top:10px"><summary>Como publicar</summary><ol style="margin:8px 0 0;padding-left:20px;font-size:14px"><li>Clique em <b>Baixar cadastro.json</b>.</li><li>No GitHub, abra o repositório do site e vá em <b>Add file → Upload files</b>.</li><li>Envie o <b>cadastro.json</b> (substitui o antigo) e clique em <b>Commit changes</b>.</li><li>Em 1 ou 2 minutos os postos já veem o cadastro novo. Clique em <b>Verificar de novo</b> para conferir.</li></ol></details></section>`}
+ <div class="cols2">
+ <section class="card"><h2>Setores e postos</h2><p class="desc">O posto é quem emite o romaneio.</p>
+  <form id="f-st" class="fl" style="margin:12px 0"><div class="w2"><label for="st-n">${ed.st?'Editar setor':'Novo setor'}</label><input id="st-n" required maxlength="60" placeholder="Ex.: Centro cirúrgico"></div><div class="auto"><button type="submit">${ed.st?'Salvar':'Adicionar setor'}</button></div>${ed.st?'<div class="auto"><button class="sec" type="button" data-cx>Cancelar</button></div>':''}</form>
+  <form id="f-po" class="fl" style="margin:0 0 12px"><div><label for="po-n">${ed.po?'Editar posto':'Novo posto'}</label><input id="po-n" required maxlength="60" placeholder="Ex.: Sala 3"></div><div><label for="po-s">Setor do posto</label><select id="po-s" required><option value="">Selecione…</option>${CAD.setores.filter(s=>s.ativo).map(s=>`<option value="${esc(s.id)}">${esc(s.nome)}</option>`).join('')}</select></div><div class="auto"><button type="submit">${ed.po?'Salvar':'Adicionar posto'}</button></div>${ed.po?'<div class="auto"><button class="sec" type="button" data-cx>Cancelar</button></div>':''}</form>
+  ${CAD.setores.length?`<div class="scroll"><table><tbody>${CAD.setores.map(s=>`<tr class="grp ${s.ativo?'':'off'}"><td>${esc(s.nome)}${s.ativo?'':' <span class="pill">inativo</span>'}</td><td class="n" style="color:var(--mut)">${esc(s.id)}</td><td class="n"><button class="lnk" type="button" data-e="st:${esc(s.id)}">Editar</button><button class="lnk" type="button" data-a="st:${esc(s.id)}">${s.ativo?'Desativar':'Ativar'}</button></td></tr>`+
+   CAD.postos.filter(p=>p.setorId===s.id).map(p=>`<tr class="${p.ativo?'':'off'}"><td style="padding-left:24px">${esc(p.nome)}${p.ativo?'':' <span class="pill">inativo</span>'}</td><td class="n" style="color:var(--mut)">${esc(p.id)}</td><td class="n"><button class="lnk" type="button" data-e="po:${esc(p.id)}">Editar</button><button class="lnk" type="button" data-a="po:${esc(p.id)}">${p.ativo?'Desativar':'Ativar'}</button></td></tr>`).join('')).join('')}</tbody></table></div>`:'<p class="none">Nenhum setor.</p>'}</section>
+ <section class="card"><h2>Materiais</h2><p class="desc">Materiais inativos não aparecem para o emissor, mas continuam nos romaneios antigos.</p>
+  <form id="f-mt" class="fl" style="margin:12px 0"><div class="w2"><label for="mt-n">${ed.mt?'Editar material':'Novo material'}</label><input id="mt-n" required maxlength="70" placeholder="Ex.: Caixa de laparotomia"></div><div><label for="mt-g">Grupo</label><input id="mt-g" list="grps" maxlength="40" placeholder="Ex.: Caixas"><datalist id="grps">${grupos.map(g=>`<option value="${esc(g)}">`).join('')}</datalist></div><div class="auto"><button type="submit">${ed.mt?'Salvar':'Adicionar'}</button></div>${ed.mt?'<div class="auto"><button class="sec" type="button" data-cx>Cancelar</button></div>':''}</form>
+  <input type="search" id="mt-q" placeholder="Buscar material" style="margin-bottom:8px">
+  <div id="mt-l"></div></section></div>`;
+ $('#ex')&&($('#ex').onclick=exemplo);
+ if($('#pv'))$('#pv').onclick=async()=>{PUB.estado='?';vCad();await verificaPublicado();vCad()};
+ if($('#pb'))$('#pb').onclick=()=>{if(!CAD.materiais.some(m=>m.ativo)||!CAD.postos.some(p=>p.ativo))return toast('Cadastre pelo menos um posto e um material ativos.');
+  baixar('cadastro.json',JSON.stringify({...cadastroEmissor(),publicado:new Date().toISOString()},null,1),'application/json');toast('Arquivo baixado. Agora envie para o GitHub.',1)};
+ $$('[data-cx]').forEach(b=>b.onclick=()=>{ed={};vCad()});
+ if(ed.st)$('#st-n').value=setorDe(ed.st).nome;
+ $('#f-st').onsubmit=e=>{e.preventDefault();const nome=$('#st-n').value.trim();if(ed.st)setorDe(ed.st).nome=nome;else CAD.setores.push({id:novoId(CAD.setores,'S'),nome,ativo:true});ed={};alterouCad();vCad()};
+ if(ed.po){const p=postoDe(ed.po);$('#po-n').value=p.nome;$('#po-s').value=p.setorId}
+ $('#f-po').onsubmit=e=>{e.preventDefault();const nome=$('#po-n').value.trim(),setorId=$('#po-s').value;if(ed.po)Object.assign(postoDe(ed.po),{nome,setorId});else CAD.postos.push({id:novoId(CAD.postos,'P'),nome,setorId,ativo:true});ed={};alterouCad();vCad()};
+ if(ed.mt){const x=matDe(ed.mt);$('#mt-n').value=x.nome;$('#mt-g').value=x.grupo||'';$('#mt-n').focus()}
+ $('#f-mt').onsubmit=e=>{e.preventDefault();const nome=$('#mt-n').value.trim(),grupo=$('#mt-g').value.trim();
+  if(!ed.mt&&CAD.materiais.some(m=>m.nome.toLowerCase()===nome.toLowerCase()))return toast('Já existe um material com esse nome.');
+  if(ed.mt)Object.assign(matDe(ed.mt),{nome,grupo});else{const n=Math.max(0,...CAD.materiais.map(x=>parseInt(x.id,10)||0))+1;CAD.materiais.push({id:String(n),nome,grupo,ativo:true})}ed={};alterouCad();vCad();$('#mt-n').focus()};
+ const drawMt=()=>{const q=$('#mt-q').value.trim().toLowerCase();const l=CAD.materiais.filter(m=>!q||(m.nome+' '+m.grupo).toLowerCase().includes(q)).sort((a,b)=>((a.grupo||'')+a.nome).localeCompare((b.grupo||'')+b.nome));
+  $('#mt-l').innerHTML=l.length?`<div class="scroll"><table><thead><tr><th>Cód.</th><th>Material</th><th>Grupo</th><th></th></tr></thead><tbody>${l.map(x=>`<tr class="${x.ativo?'':'off'}"><td style="color:var(--mut)">${esc(x.id)}</td><td>${esc(x.nome)}${x.ativo?'':' <span class="pill">inativo</span>'}</td><td>${esc(x.grupo||'—')}</td><td class="n"><button class="lnk" type="button" data-e="mt:${esc(x.id)}">Editar</button><button class="lnk" type="button" data-a="mt:${esc(x.id)}">${x.ativo?'Desativar':'Ativar'}</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="none">Nenhum material.</p>';bindCad()};
+ $('#mt-q').oninput=drawMt;drawMt();
+}
+function bindCad(){
+ $$('[data-e]').forEach(b=>b.onclick=()=>{const [k,id]=b.dataset.e.split(':');ed={[k]:id};vCad();$({st:'#st-n',po:'#po-n',mt:'#mt-n'}[k])?.focus()});
+ $$('[data-a]').forEach(b=>b.onclick=()=>{const [k,id]=b.dataset.a.split(':');const x=(k==='st'?setorDe:k==='po'?postoDe:matDe)(id);x.ativo=!x.ativo;alterouCad();vCad()});
+}
+function exemplo(){
+ CAD.setores=[['S1','Centro cirúrgico'],['S2','UTI pediátrica'],['S3','Pronto atendimento']].map(([id,nome])=>({id,nome,ativo:true}));
+ CAD.postos=[['P1','Sala 1','S1'],['P2','Sala 2','S1'],['P3','Sala 3','S1'],['P4','Posto A','S2'],['P5','Posto B','S2'],['P6','Sala de procedimentos','S3']].map(([id,nome,setorId])=>({id,nome,setorId,ativo:true}));
+ CAD.materiais=[['Caixa de laparotomia','Caixas'],['Caixa de pequena cirurgia','Caixas'],['Caixa de curativo','Caixas'],['Pinça Kelly','Instrumentais avulsos'],['Tesoura Metzenbaum','Instrumentais avulsos'],['Porta-agulha','Instrumentais avulsos'],['Bandeja de sutura','Bandejas e cubas'],['Cuba rim inox','Bandejas e cubas'],['Ótica de videolaparoscopia','Materiais especiais'],['Lâmina de laringoscópio','Materiais especiais'],['Circuito de ventilação','Materiais especiais']].map(([nome,grupo],k)=>({id:String(k+1),nome,grupo,ativo:true}));
+ alterouCad();vCad();toast('Exemplo carregado. Ajuste e publique para o emissor.',1)}
+
+/* =====================================================================
+   4) SISTEMA
+   ===================================================================== */
+function usoKB(){let n=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith('c2_'))n+=(k.length+(localStorage.getItem(k)||'').length)*2}}catch(e){}return n/1024}
+function vSis(){
+ const base=location.href.replace(/[^/]*([?#].*)?$/,'');const kb=usoKB();const ult=ler('c2_ultbackup',0);
+ $('#main').innerHTML=`<div class="cols2">
+ <section class="card"><h2>Dados deste computador</h2><p class="desc">Os lançamentos ficam guardados no navegador deste computador. Use sempre o mesmo computador para a Central e faça backup com frequência.</p>
+  <div class="meta"><div><span>Romaneios lançados</span>${int(LANC.length)}</div><div><span>Cancelados</span>${int(LANC.filter(o=>!valida(o)).length)}</div><div><span>Espaço usado</span>${kb<1024?kb.toFixed(0)+' KB':(kb/1024).toFixed(1)+' MB'} de ~5 MB</div><div><span>Último backup</span>${ult?fDT(ult):'<span class="pill warn">nunca</span>'}</div></div>
+  <div class="fl"><div class="auto"><button id="bk" type="button">Baixar backup agora</button></div><div class="auto"><label class="btn sec" style="margin:0;cursor:pointer">Restaurar backup<input type="file" id="rs" accept=".json,application/json" hidden></label></div></div></section>
+ <section class="card"><h2>Links</h2><p class="desc">Envie aos postos só o link do emissor. O link da Central é da CME.</p>
+  <div style="display:grid;gap:10px;margin-top:10px">
+   <div><label>Emissor (postos)</label><div class="fl"><div class="w2"><input readonly value="${esc(base)}"></div><div class="auto"><button class="sec" type="button" data-cp="${esc(base)}">Copiar</button></div></div></div>
+   <div><label>Links e cartazes de cada posto</label><div class="fl"><div class="w2"><input readonly value="${esc(base+'?links')}"></div><div class="auto"><a class="btn sec" href="${esc(base+'?links')}" target="_blank" rel="noopener">Abrir</a></div></div></div>
+   <div><label>Central da CME</label><div class="fl"><div class="w2"><input readonly value="${esc(location.href.split(/[?#]/)[0])}"></div><div class="auto"><button class="sec" type="button" data-cp="${esc(location.href.split(/[?#]/)[0])}">Copiar</button></div></div></div></div></section>
+ ${NUVEM.ativo?`<section class="card"><h2>Nuvem (Firebase)</h2><p class="desc">As emissões dos postos e o cadastro ficam na nuvem. Os lançamentos (estatísticas) ficam neste computador.</p>
+  <div class="meta"><div><span>Conectado como</span>${esc(firebase.auth().currentUser?.email||'—')}</div><div><span>Projeto</span>${esc((window.FIREBASE_CONFIG||{}).projectId||'—')}</div><div><span>Emissões carregadas</span>${int(EMI.length)}</div></div>
+  <div class="fl"><div class="auto"><button class="del" id="s-sair" type="button">Sair da conta neste computador</button></div></div></section>`:`<section class="card"><h2>Nuvem (Firebase)</h2><p class="desc">Não configurada. Sem ela, as emissões não chegam sozinhas e o cadastro vai aos postos pelo arquivo cadastro.json. Preencha o firebase-config.js para ativar.</p></section>`}
+ <section class="card"><h2>Testar leitor</h2><p class="desc">Bipe uma folha para ver o que o leitor lê, sem lançar nada.</p>
+  <div class="fl" style="margin-top:10px"><div class="w2"><input id="s-t" autocomplete="off" placeholder="Clique e bipe" aria-label="Código para testar"></div><div class="auto"><button class="sec" id="s-cam" type="button">Testar com a câmera</button></div></div><div id="s-tr" style="margin-top:10px"></div></section>
+ <section class="card"><h2>Unidade e usuário</h2>
+  <div class="fl" style="margin-top:10px"><div class="w2"><label for="s-un">Nome da unidade <small>(sai nas folhas; publique o cadastro depois de mudar)</small></label><input id="s-un" maxlength="60" value="${esc(UNID)}"></div><div class="auto"><button id="s-uns" type="button">Salvar</button></div></div>
+  <div class="fl" style="margin-top:10px"><div class="w2"><label for="s-us">Quem está usando</label><input id="s-us" maxlength="40" value="${esc(USER)}"></div><div class="auto"><button id="s-uss" type="button">Trocar</button></div></div></section>
+ </div>`;
+ $$('[data-cp]').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.cp);toast('Copiado.',1)}catch(e){toast('Selecione e copie.')}});
+ if($('#s-sair'))$('#s-sair').onclick=async()=>{if(!confirm('Sair da conta da CME neste computador? Os lançamentos guardados aqui continuam.'))return;await NUVEM.sair();location.reload()};
+ $('#bk').onclick=()=>{baixar(`backup_central_cme_${iso(Date.now())}.json`,JSON.stringify({tipo:'central-cme',versao:2,exportado:new Date().toISOString(),unidade:UNID,cadastro:CAD,lancamentos:LANC,historico:HIST}),'application/json');gravar('c2_ultbackup',Date.now());vSis()};
+ $('#rs').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(d.tipo!=='central-cme'||!Array.isArray(d.lancamentos))throw 0;
+  if(!confirm(`Restaurar o backup de ${fDT(d.exportado)}?\n\nIsso substitui os ${LANC.length} romaneios e o cadastro deste computador pelos ${d.lancamentos.length} romaneios do arquivo.`))return;
+  CAD=d.cadastro;LANC=d.lancamentos;HIST=d.historico||[];UNID=d.unidade||UNID;salvaCad();salvaLanc();salvaHist();gravar(K.unid,UNID);toast('Backup restaurado.',1);$('#un').textContent=UNID+' · material sujo';verificaPublicado();vSis()}
+  catch(err){toast('Arquivo de backup inválido.')}};
+ const testar=txt=>{const r=lerCodigo(txt);
+  $('#s-tr').innerHTML=r.erro?`<div class="box err">${esc(r.erro)}</div>`:`<div class="box ok"><b>Leitura correta — folha ${esc(r.romaneio)}</b>${cabRomaneio({...r,posto:postoDe(r.postoId)?.nome||r.postoId})}${r.itens.map(i=>`${esc(matDe(i.id)?.nome||'Material '+i.id)}: ${i.qtd}`).join('<br>')}<p class="desc">${LANC.some(o=>o.chave===r.chave)?'Esta folha já está lançada.':'Esta folha ainda não foi lançada.'}</p></div>`};
+ $('#s-t').onkeydown=e=>{if(e.key!=='Enter')return;e.preventDefault();const v=e.target.value;e.target.value='';testar(v)};
+ $('#s-cam').onclick=()=>abrirCamera({titulo:'Testar leitura pela câmera',aoLer:testar});
+ $('#s-uns').onclick=()=>{const v=$('#s-un').value.trim();if(!v)return;UNID=v;gravar(K.unid,v);$('#un').textContent=UNID+' · material sujo';alterouCad();toast('Nome salvo. Publique o cadastro para o emissor.',1)};
+ $('#s-uss').onclick=()=>{const v=$('#s-us').value.trim();if(v.length<2)return toast('Informe o nome.');USER=v;gravar(K.user,v);$('#st-user').textContent=v;toast('Usuário trocado.',1)};
+}
+
+/* mantém o foco no campo de leitura */
+document.addEventListener('click',e=>{if(VIEW!=='lanc'||$('.modal'))return;if(!e.target.closest('input,select,textarea,button,a,label,summary'))setTimeout(focoLeitura,0)});
+/* outra aba da Central mudou os dados */
+addEventListener('storage',e=>{if(!e.key||!e.key.startsWith('c2_'))return;CAD=ler(K.cad,CAD);LANC=ler(K.lanc,LANC);HIST=ler(K.hist,HIST);if(!$('.modal')&&VIEW!=='lanc')VIEWS[VIEW]();else if(VIEW==='lanc')lateral()});
+
+if(NUVEM.ativo)iniciar();else if(!USER)gate();else iniciar();
+})();
+</script>
+</body>
+</html>
